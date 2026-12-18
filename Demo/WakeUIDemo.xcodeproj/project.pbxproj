@@ -1,0 +1,384 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		C6BD2F0A73E34F9A8F6F63CB /* WakeUI in Frameworks */ = {isa = PBXBuildFile; productRef = E053B8FE56D2418992CA36FC /* WakeUI */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		A04BBBE0DBD44BAEBAB325BA /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D3B86341A8C843A4955A0A92 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 22E24AAF2EF3460389608FB8;
+			remoteInfo = WakeUIDemo;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		E8D874B9877746DC9D44E934 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
+		241C98B9F19F463DB6E9EA94 /* WakeUIDemoUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = WakeUIDemoUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		E4300BC8AD2F41CC997A61B4 /* WakeUIDemo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = WakeUIDemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		4839E525673D46B2804D7A91 /* WakeUIDemo */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = WakeUIDemo;
+			sourceTree = "<group>";
+		};
+		F36666C1A61546B59FEDF102 /* WakeUIDemoUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = WakeUIDemoUITests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		0192902B3C054AFCBDFDC33C /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C6BD2F0A73E34F9A8F6F63CB /* WakeUI in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F386C8BBD93840B09E62A870 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		1033892DB55246798044ADC5 = {
+			isa = PBXGroup;
+			children = (
+				4839E525673D46B2804D7A91 /* WakeUIDemo */,
+				F36666C1A61546B59FEDF102 /* WakeUIDemoUITests */,
+				E8D874B9877746DC9D44E934 /* Signing.xcconfig */,
+				CCABF83019434B5A914FB942 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		CCABF83019434B5A914FB942 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				E4300BC8AD2F41CC997A61B4 /* WakeUIDemo.app */,
+				241C98B9F19F463DB6E9EA94 /* WakeUIDemoUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		22E24AAF2EF3460389608FB8 /* WakeUIDemo */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BF2EC58569D24901B3D51D48 /* Build configuration list for PBXNativeTarget "WakeUIDemo" */;
+			buildPhases = (
+				F07C216BDC504A358D644802 /* Sources */,
+				0192902B3C054AFCBDFDC33C /* Frameworks */,
+				ACBE702E32E8491AA27A05CC /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				4839E525673D46B2804D7A91 /* WakeUIDemo */,
+			);
+			name = WakeUIDemo;
+			packageProductDependencies = (
+				E053B8FE56D2418992CA36FC /* WakeUI */,
+			);
+			productName = WakeUIDemo;
+			productReference = E4300BC8AD2F41CC997A61B4 /* WakeUIDemo.app */;
+			productType = "com.apple.product-type.application";
+		};
+		B7F3A53C094F4A62B342A34E /* WakeUIDemoUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4266B1B3265B49C2B19A6F5B /* Build configuration list for PBXNativeTarget "WakeUIDemoUITests" */;
+			buildPhases = (
+				D3DCC247C9E84026AAB0F7AB /* Sources */,
+				F386C8BBD93840B09E62A870 /* Frameworks */,
+				537E3443ABDA44F4BFA243C2 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				C66B0C9DAF4745FEA74EE739 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				F36666C1A61546B59FEDF102 /* WakeUIDemoUITests */,
+			);
+			name = WakeUIDemoUITests;
+			productName = WakeUIDemoUITests;
+			productReference = 241C98B9F19F463DB6E9EA94 /* WakeUIDemoUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		D3B86341A8C843A4955A0A92 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2720;
+				LastUpgradeCheck = 2720;
+				TargetAttributes = {
+					22E24AAF2EF3460389608FB8 = {
+						CreatedOnToolsVersion = 27.2;
+					};
+					B7F3A53C094F4A62B342A34E = {
+						CreatedOnToolsVersion = 27.2;
+						TestTargetID = 22E24AAF2EF3460389608FB8;
+					};
+				};
+			};
+			buildConfigurationList = C2A7D72FB2D043429E9EA8B5 /* Build configuration list for PBXProject "WakeUIDemo" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 1033892DB55246798044ADC5;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				36EF87D5D16A428C9E289C2A /* XCLocalSwiftPackageReference ".." */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = CCABF83019434B5A914FB942 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				22E24AAF2EF3460389608FB8 /* WakeUIDemo */,
+				B7F3A53C094F4A62B342A34E /* WakeUIDemoUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		537E3443ABDA44F4BFA243C2 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		ACBE702E32E8491AA27A05CC /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		D3DCC247C9E84026AAB0F7AB /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F07C216BDC504A358D644802 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		C66B0C9DAF4745FEA74EE739 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 22E24AAF2EF3460389608FB8 /* WakeUIDemo */;
+			targetProxy = A04BBBE0DBD44BAEBAB325BA /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		6851AF813EC94FD8AEDD601E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = E8D874B9877746DC9D44E934 /* Signing.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = WakeUI;
+				INFOPLIST_KEY_NSMotionUsageDescription = "The Tilt experiment uses device motion to steer the current while it’s open.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		6B5A602797AC48AAAE97E30B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.WakeUI.Demo.UITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = WakeUIDemo;
+			};
+			name = Debug;
+		};
+		7A89D9F20A5C4AA299C90DDA /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = E8D874B9877746DC9D44E934 /* Signing.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = WakeUI;
+				INFOPLIST_KEY_NSMotionUsageDescription = "The Tilt experiment uses device motion to steer the current while it’s open.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		892129E6FEE1446382378F79 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.WakeUI.Demo.UITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = WakeUIDemo;
+			};
+			name = Release;
+		};
+		A061A0A3A09D461CBB2D8E8C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		A977EAF989884CC0B7A174EF /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		4266B1B3265B49C2B19A6F5B /* Build configuration list for PBXNativeTarget "WakeUIDemoUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6B5A602797AC48AAAE97E30B /* Debug */,
+				892129E6FEE1446382378F79 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		BF2EC58569D24901B3D51D48 /* Build configuration list for PBXNativeTarget "WakeUIDemo" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6851AF813EC94FD8AEDD601E /* Debug */,
+				7A89D9F20A5C4AA299C90DDA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C2A7D72FB2D043429E9EA8B5 /* Build configuration list for PBXProject "WakeUIDemo" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A061A0A3A09D461CBB2D8E8C /* Debug */,
+				A977EAF989884CC0B7A174EF /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		36EF87D5D16A428C9E289C2A /* XCLocalSwiftPackageReference ".." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ..;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		E053B8FE56D2418992CA36FC /* WakeUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 36EF87D5D16A428C9E289C2A /* XCLocalSwiftPackageReference ".." */;
+			productName = WakeUI;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = D3B86341A8C843A4955A0A92 /* Project object */;
+}

@@ -1,0 +1,4 @@
+PRODUCT_BUNDLE_IDENTIFIER = com.example.WakeUI.Demo
+
+// Optional developer-specific signing settings, kept out of source control.
+#include? "Signing.local.xcconfig"
