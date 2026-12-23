@@ -95,12 +95,17 @@ private struct ContourBoundary<ID: Equatable, Content: View>: View {
     let live: Bool
 
     @Environment(\.self) private var environment
-    @State private var sampler = ContourSampler<Layout>()
+    @State private var sampler = ContourSampler<MaskKey>()
 
-    // Exclude position, time and motion so dragging doesn't rasterize a new mask.
     private struct Layout: Equatable {
-        let id: ID
+        let key: MaskKey
         let size: CGSize
+    }
+
+    // The shader maps a mask to the element's current bounds. Changing
+    // only the size can reuse the last mask while a replacement is pending.
+    private struct MaskKey: Equatable {
+        let id: ID
         let threshold: Double
         let imageScale: Image.Scale
         let variants: SymbolVariants
@@ -121,8 +126,8 @@ private struct ContourBoundary<ID: Equatable, Content: View>: View {
     }
 
     var body: some View {
-        let layout = Layout(
-            id: id, size: size, threshold: threshold,
+        let key = MaskKey(
+            id: id, threshold: threshold,
             imageScale: environment.imageScale, variants: environment.symbolVariants,
             colorScheme: environment.colorScheme, displayScale: environment.displayScale,
             font: environment.font, dynamicType: environment.dynamicTypeSize,
@@ -132,11 +137,13 @@ private struct ContourBoundary<ID: Equatable, Content: View>: View {
             lineSpacing: environment.lineSpacing, minimumScale: environment.minimumScaleFactor,
             truncation: environment.truncationMode, tightening: environment.allowsTightening
         )
-        let field = sampler.field(for: layout, live: live)
+        let field = sampler.field(for: key, live: live)
         Color.clear
             .modifier(FluidRegistration(effect: .contour(field)))
-            .onChange(of: layout, initial: true) {
-                sampler.submit(layout, threshold: threshold, live: live) { [content, size, environment, live] in
+            .task(id: Layout(key: key, size: size)) {
+                // A retained tab can reappear with exactly the same layout.
+                guard !Task.isCancelled else { return }
+                sampler.submit(key, size: size, threshold: threshold, live: live) { [content, size, environment, live] in
                     AlphaMask.render(content, size: size, environment: environment,
                                      pixelLimit: live ? 384 : 1024)
                 }

@@ -4,6 +4,8 @@ import WakeUI
 /// A pausable timeline with no catch-up jump on return to the foreground.
 struct DailyTimeline<Content: View>: View {
     let paused: Bool
+    // A paused timeline resumes in place. Ending a preview rewinds it.
+    var active = true
     var fps = 24
     var duration: Double? = nil
     @ViewBuilder let content: (Double) -> Content
@@ -11,11 +13,14 @@ struct DailyTimeline<Content: View>: View {
 
     var body: some View {
         content(elapsed)
-            .task(id: paused ? -1 : duration) {
-                guard !paused else { return }
+            .onChange(of: active) { if !active { elapsed = 0 } }
+            .task(id: active && !paused ? duration : -1) {
+                guard active && !paused else { return }
                 let origin = CACurrentMediaTime() - elapsed
                 while !Task.isCancelled && elapsed < (duration ?? .infinity) {
                     do { try await Task.sleep(for: .seconds(1 / Double(fps))) } catch { return }
+                    // A finished sleep can resume on the main actor after a preview ends.
+                    guard !Task.isCancelled else { return }
                     elapsed = CACurrentMediaTime() - origin
                 }
             }

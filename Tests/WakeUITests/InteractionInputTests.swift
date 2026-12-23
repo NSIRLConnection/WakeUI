@@ -47,6 +47,23 @@ struct InteractionInputTests {
         #expect(InputRelay.momentum(.zero, strength: 1, elapsed: 0) == .zero)
     }
 
+    @Test func stationaryDragDoesNotTriggerAnotherTap() throws {
+        let relay = InputRelay()
+        let controller = FluidController()
+        relay.configure(controller, InputSettings(mode: .stir, strength: 1))
+        let sample = PointerSample(location: CGPoint(x: 65, y: 80), time: 1)
+        relay.receive(sample, previous: nil, in: bounds)
+        let start = try #require(controller.sample(at: CACurrentMediaTime()).pulses.last)
+        #expect(start.isTap)
+        relay.receive(sample, previous: sample, in: bounds)
+        let drag = try #require(controller.sample(at: CACurrentMediaTime()).pulses.last)
+        #expect(controller.sample(at: CACurrentMediaTime()).pulses.first?.isTap == true)
+        #expect(!drag.isTap)
+        #expect(drag.velocity == .zero)
+        controller.impulse(at: .center)
+        #expect(controller.sample(at: CACurrentMediaTime()).pulses.last?.isTap == true)
+    }
+
     @Test func multipleContactsProduceDistinctImpulses() {
         let controller = FluidController()
         let relay = InputRelay()

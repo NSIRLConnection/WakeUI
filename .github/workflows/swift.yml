@@ -1,0 +1,32 @@
+name: Swift package
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Test the package and validate Metal shaders
+        run: .github/ci/test-metal.sh --allow-offline
+      - name: Build the unsigned iOS demo
+        run: |
+          xcodebuild -project Demo/WakeUIDemo.xcodeproj -scheme WakeUIDemo \
+            -configuration Release -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO -quiet build
+
+  intel:
+    runs-on: macos-26-intel
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Exercise the Intel half-float conversion against Accelerate
+        run: |
+          test "$(uname -m)" = x86_64
+          swift test -c release --filter ContourFieldTests

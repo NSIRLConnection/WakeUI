@@ -1,8 +1,8 @@
-# WakeUI 1.0.0
+# WakeUI 1.0.1
 
 WakeUI draws a Metal current behind SwiftUI controls on iOS and macOS. Drag a button to split the current, stir the flow with your fingers, or watch particles follow the contours of a moving shape.
 
-[Install](#add-wakeui-to-an-app) · [Watch the 48-second showcase](https://github.com/NSIRLConnection/WakeUI-Media/blob/1.0.0/Documentation/Showcase.mp4) · [Studio demo](https://github.com/NSIRLConnection/WakeUI-Media/blob/1.0.0/Documentation/Studio.mp4) · [Release notes](CHANGELOG.md) · [iPhone measurements](Documentation/Performance.md) · [MIT license](LICENSE) · [Branding](BRANDING.md)
+[Install](#add-wakeui-to-an-app) · [Watch the 48-second showcase](https://github.com/NSIRLConnection/WakeUI-Media/blob/1.0.1/Documentation/Showcase.mp4) · [Studio demo](https://github.com/NSIRLConnection/WakeUI-Media/blob/1.0.1/Documentation/Studio.mp4) · [Release notes](CHANGELOG.md) · [iPhone measurements](Documentation/Performance.md) · [MIT license](LICENSE) · [Branding](BRANDING.md)
 
 <img src="Documentation/Studio/Image.png" width="200" alt="Ink flowing around a koi cutout"> <img src="Documentation/Studio/Smoke.png" width="200" alt="Smoke around a moving six-petal bloom"> <img src="Documentation/Studio/Symbol.png" width="200" alt="Silk curving around an airplane SF Symbol"> <img src="Documentation/Studio/Scroll.png" width="200" alt="A scrollable depth scale with topographic currents">
 
@@ -164,7 +164,7 @@ struct WaterGlass: View {
 }
 ```
 
-The standalone `.fluidReveal(progress:)` uses a rippling SwiftUI mask. It works on any view, including live controls, and animates from 0 (hidden) to 1 (visible). Under Reduce Motion it uses opacity. `.fluidRefraction(strength:isPaused:)` distorts a static SwiftUI `Image` using an independent current, preserving alpha. Strength ranges from 0 to 1. With Reduce Motion enabled the source image stays still.
+The standalone `.fluidReveal(progress:)` animates a rippling edge from leading to trailing, following the layout direction. It works on any view, including live controls. Progress 0 hides the view and progress 1 shows the entire view, including shadows and overhanging badges. Under Reduce Motion it uses opacity. `.fluidRefraction(strength:isPaused:)` distorts a static SwiftUI `Image` using an independent current, preserving alpha. Strength ranges from 0 to 1. With Reduce Motion enabled the source image stays still.
 
 For an image that bends around actual obstacles, put it **behind the current** instead.
 
@@ -180,7 +180,7 @@ FluidContainer {
 .frame(height: 380)
 ```
 
-A backdrop fills and clips to the container. Transparent and unrevealed areas show the underlying style. The reveal advances along the flow direction. Both image effects rasterize the supplied static image at its displayed size, up to 2,048 pixels on the longer axis. They do not capture a live window or video feed.
+A backdrop fills and clips to the container. Transparent and unrevealed areas show the underlying style. The reveal advances along the flow direction. Both image effects rasterize the supplied static image at its displayed size, up to 2,048 pixels on the longer axis. While resizing, the previous texture stretches to fit. WakeUI uploads the new size after the layout settles for 100 ms. Both effects use static images.
 
 ## Let the current pass between letters
 
@@ -248,23 +248,23 @@ The container fills its proposal and centers the supplied content in a ZStack. G
 
 Emitter and attractor strength defaults to 1 and is limited to 0...4. Zero disables the effect. Each container uses the first 32 active registrations in its own coordinate space. Shapes follow axis-aligned bounds, including for rotated views. Nested containers own their registrations.
 
-`FluidConfiguration` accepts a palette (`.aurora`, `.tide`, `.ember`, or four custom sRGB stops), speed in points per second, turbulence from 0 to 1, direction (`.right`, `.down`, `.left`, `.up`), and a preferred frame rate. The default is 60 fps. Use 30 for a less demanding background.
+`FluidConfiguration` accepts a palette (`.aurora`, `.tide`, `.ember`, or four custom sRGB stops), speed in points per second, turbulence from 0 to 1, direction (`.right`, `.down`, `.left`, `.up`), and a preferred frame rate. The default is 60 fps. Use 30 for a less demanding background. WakeUI allows for uneven frame intervals and splits longer frames into simulation steps of at most 50 ms. Each step uses the touch events active at that time. Long stalls have a catch-up limit, and each frame draws once.
 
-Setting `isPaused` or zero speed suspends continuous draws. Layout and configuration changes can still redraw the frozen field. The container pauses when its scene is inactive and respects Reduce Motion by default. The demo allows explicit playback when Reduce Motion is enabled.
+Setting `isPaused` or zero speed suspends continuous draws. Paused redraws keep the last steering, touch sample and moving-obstacle glow. Steering blends back to live input over 0.3 seconds on resume. You can move an obstacle over ink and uncover it again without erasing the trail. The container pauses when its scene is inactive and respects Reduce Motion by default. The demo allows explicit playback when Reduce Motion is enabled.
 
 ## Rendering model
 
-[Wake.metal](Sources/WakeUI/Shaders/Wake.metal) computes a two-dimensional stream function. Its perpendicular gradient drives a semi-Lagrangian transport pass for dye and displacement. A fragment shader draws the filaments at drawable resolution. The simulation grid is capped at 512 cells on its longest side. Changing direction or resizing clears its history.
+[Wake.metal](Sources/WakeUI/Shaders/Wake.metal) computes a two-dimensional stream function. Its perpendicular gradient drives a semi-Lagrangian transport pass for dye and displacement. A fragment shader draws the filaments at drawable resolution. The simulation grid is capped at 512 cells on its longest side. When the view resizes, dye and particles keep their relative positions. Changing the flow direction clears the history.
 
-Text and images share a displacement field cached in each view’s local coordinates. Each connected region gets its own boundary. Dragging and direction changes reuse the field. Changing the content, size or alpha threshold rebuilds it. Each text or image counts as one registration.
+Text and images share a displacement field cached in each view’s local coordinates. Each connected region gets its own boundary. Dragging and direction changes reuse the field. During resizing, the last mask stretches to fit. WakeUI rebuilds it after the size settles for 100 ms. Content, styling or alpha threshold changes invalidate the old mask immediately. Each text or image counts as one registration.
 
 Two-dimensional compute passes use complete 16×16 threadgroups. Particle updates use groups of 128 threads. Each kernel skips out-of-range threads. While contours are present, WakeUI alternates between two stream textures to support GPUs that cannot read and write the same RGBA16Float texture in one pass.
 
-This is a stylized flow effect for interfaces. Obstacles are geometric approximations. There is no free liquid surface, pressure solver or rigid-body feedback into SwiftUI. The shader source ships with the package and compiles on first use. Pipelines are shared between containers. If Metal initialization fails, the controls remain usable and WakeUI logs a rendering error.
+This is a stylized flow effect for interfaces. Obstacles are geometric approximations. There is no free liquid surface, pressure solver or rigid-body feedback into SwiftUI. The shader source ships with the package. On first use, containers share one background compilation. If Metal initialization fails, controls stay usable. WakeUI retries twice and logs persistent failures. A later successful load also restores waiting surfaces. If a paused redraw fails, WakeUI reuses the existing ink and particles. Failed encoding or a failed GPU update to simulation state can still require a reset.
 
 ## Tests
 
-Run `swift test` from this directory on macOS for layout, timing, buffer layout and offscreen rendering tests. The GPU suite requires a Metal device and skips when one is unavailable. Open the package in Xcode and run the **WakeUI** scheme on an iOS simulator to include orientation handling. To run the demo's interaction tests, use **⌘U** with the **WakeUIDemo** scheme. These launch with Metal validation enabled.
+Run `swift test` from this directory on macOS for layout, timing, buffer layout and offscreen rendering tests. The GPU suite requires a Metal device and skips when one is unavailable. Run [`.github/ci/test-metal.sh`](.github/ci/test-metal.sh) on a Mac before release to require hardware rendering tests. Hosted CI compiles the shaders offline when no GPU is available, builds the unsigned iOS demo and runs the contour tests on Intel. To check the Intel macOS build on an Apple silicon Mac, run `swift build -c release --triple x86_64-apple-macosx14.0`. Both architectures upload the same RGBA16Float contour data. Apple silicon uses native `Float16` throughout. Open the package in Xcode and run the **WakeUI** scheme on an iOS simulator to include orientation handling. To run the demo's interaction tests, use **⌘U** with the **WakeUIDemo** scheme. These launch with Metal validation enabled.
 
 ## License
 

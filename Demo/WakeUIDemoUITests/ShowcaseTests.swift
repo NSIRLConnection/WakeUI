@@ -115,6 +115,27 @@ final class ShowcaseTests: XCTestCase {
         cancel.tap()
         XCTAssertTrue(export.waitForExistence(timeout: 4))
         XCTAssertFalse(app.buttons["shareArtwork"].exists)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+    }
+
+    func testInterruptedMovieReturnsToScene() {
+        let app = launch("canvas")
+        let export = app.buttons["exportScene"]
+        XCTAssertTrue(export.waitForExistence(timeout: 6))
+        export.tap()
+        app.buttons["Record 12 seconds"].tap()
+        XCTAssertTrue(app.buttons["cancelRecording"].waitForExistence(timeout: 5))
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        let alert = app.alerts["Couldn’t export"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 6))
+        alert.buttons["OK"].tap()
+        XCTAssertTrue(export.waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["shareArtwork"].exists)
+        export.tap()
+        app.buttons["Export wallpaper"].tap()
+        XCTAssertTrue(app.buttons["shareArtwork"].waitForExistence(timeout: 10))
+        app.buttons["Done"].tap()
     }
 
     func testRecordTour() {

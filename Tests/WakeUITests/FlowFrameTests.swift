@@ -43,6 +43,60 @@ struct FlowFrameTests {
         #expect(u.settings.x * u.motion.z > 0)
     }
 
+    @Test(arguments: [1, 5, 10, 15, 20, 30, 60, 120])
+    func oneSecondOfMotionAtRequestedRate(fps: Int) {
+        var frame = FlowFrame()
+        let config = FluidConfiguration(framesPerSecond: fps)
+        let space = FlowSpace(size: size, direction: .right)
+        var travel: Float = 0
+        for _ in 0..<fps {
+            let (u, _) = frame.update(space: space, configuration: config, elements: [], step: 1 / Float(fps))
+            travel = u.viewport.z
+        }
+        #expect(abs(travel - 125) < 0.001)
+        let (stalled, _) = frame.update(space: space, configuration: config, elements: [], step: 10)
+        #expect(stalled.viewport.w <= max(0.05, 1.5 / Float(fps)))
+    }
+
+    @Test(arguments: [5, 10, 12, 15, 20, 30])
+    func jitterDoesNotSlowTheClock(fps: Int) {
+        let space = FlowSpace(size: size, direction: .right)
+        let config = FluidConfiguration(framesPerSecond: fps)
+        var frame = FlowFrame()
+        for n in 0..<(2 * fps) {
+            let step = 1 / Float(fps) + (n.isMultiple(of: 2) ? 1 : -1) / Float(60)
+            _ = frame.update(space: space, configuration: config, elements: [], step: step)
+        }
+        let (u, _) = frame.update(space: space, configuration: config, elements: [], step: 0)
+        #expect(abs(u.viewport.z - 250) < 0.001)
+    }
+
+    @Test func fractionalStepsKeepTheirSpeedOverLongRuns() {
+        let space = FlowSpace(size: size, direction: .right)
+        var frame = FlowFrame()
+        let config = FluidConfiguration(framesPerSecond: 60)
+        let seconds = 7200
+        for _ in 0..<(60 * seconds) {
+            _ = frame.update(space: space, configuration: config, elements: [], step: 1 / 60)
+        }
+        let (u, _) = frame.update(space: space, configuration: config, elements: [], step: 0)
+        #expect(abs(u.viewport.z - Float(seconds * 125)) < 0.1)
+    }
+
+    @Test func crosswindIsContinuousThroughReversal() {
+        let space = FlowSpace(size: size, direction: .right)
+        var frame = FlowFrame()
+        var previous: Float?
+        for wind in -140 ... -110 {
+            let (u, _) = frame.update(space: space, configuration: .init(), elements: [], step: 0.02,
+                                      input: .init(wind: [Float(wind), 60]))
+            if let previous { #expect(abs(previous - u.motion.z) < 0.05) }
+            #expect(u.settings.x * u.motion.z >= 0)
+            if u.settings.x == 0 { #expect(u.motion.z == 0) }
+            previous = u.motion.z
+        }
+    }
+
     @Test func gridPreservesAspectAtTheResolutionCap() {
         let large = CGSize(width: 2048, height: 1024)
         #expect(FlowSpace(size: large, direction: .right).grid == SIMD2(512, 256))
@@ -104,7 +158,7 @@ struct FlowFrameTests {
         for space in [original, rotated, resized] {
             let (uniforms, bodies) = frame.update(space: space, configuration: .init(),
                                                   elements: [body(id)], step: 0.02)
-            #expect(uniforms.settings.w == 1)
+            #expect(uniforms.settings.w == (space == resized ? 0 : 1))
             #expect(bodies.first?.properties.w == 0)
         }
         _ = frame.update(space: resized, configuration: .init(), elements: [], step: 0.02)

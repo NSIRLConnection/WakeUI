@@ -6,13 +6,15 @@ struct PlayerScene: View {
     @Environment(\.showcaseCinematic) private var cinematic
     @Environment(\.showcasePaused) private var paused
     @Environment(\.showcaseExporting) private var exporting
-    @State private var record = LocalRecord.halcyon
+    @State private var selected = LocalRecord.halcyon
+    @State private var previewRecord: LocalRecord?
     @State private var player: AVAudioPlayer?
     @State private var requested = false
     @State private var elapsed = 0.0
     @State private var previewTime = 0.0
     @State private var unavailable = false
 
+    private var record: LocalRecord { cinematic && !exporting ? previewRecord ?? selected : selected }
     private var playing: Bool { (requested || cinematic) && !paused }
     private var loadKey: LocalRecord? { requested && !paused && !cinematic ? record : nil }
     private var visualTime: Double { cinematic ? previewTime : elapsed }
@@ -50,11 +52,12 @@ struct PlayerScene: View {
                     var last = CACurrentMediaTime()
                     while !Task.isCancelled {
                         do { try await Task.sleep(for: .milliseconds(33)) } catch { return }
+                        guard !Task.isCancelled else { return }
                         let now = CACurrentMediaTime()
                         if cinematic {
                             previewTime += now - last
                             if !exporting && previewTime > record.beatLength * 6 {
-                                select(1)
+                                previewRecord = record.advanced(by: 1)
                                 previewTime = 0
                             }
                         } else if let player {
@@ -68,7 +71,11 @@ struct PlayerScene: View {
         }
         .task(id: loadKey) { if loadKey != nil && player == nil { await prepare() } }
         .onChange(of: paused) { if paused { stop() } }
-        .onChange(of: cinematic) { stop(); previewTime = 0 }
+        .onChange(of: cinematic) {
+            stop()
+            previewRecord = nil
+            previewTime = 0
+        }
         .onDisappear { stop(); player = nil }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
@@ -83,7 +90,10 @@ struct PlayerScene: View {
             .shadow(color: .black.opacity(0.52), radius: 23, y: 12)
             .fluidObstacle(.roundedRectangle(cornerRadius: 14))
             .scaleEffect(1 + 0.028 * bump)
-            .accessibilityHidden(true)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(record.title)
+            .accessibilityIdentifier("previewSong")
+            .accessibilityHidden(!cinematic)
     }
 
     private func transport(compact: Bool) -> some View {
@@ -151,8 +161,7 @@ struct PlayerScene: View {
         player = nil
         elapsed = 0
         unavailable = false
-        let count = LocalRecord.allCases.count
-        record = LocalRecord.allCases[(record.rawValue + delta + count) % count]
+        selected = selected.advanced(by: delta)
     }
 
     private func stop() {
@@ -186,6 +195,11 @@ struct PlayerScene: View {
 }
 
 private extension LocalRecord {
+    func advanced(by delta: Int) -> Self {
+        let count = Self.allCases.count
+        return Self.allCases[(rawValue + delta + count) % count]
+    }
+
     // The four ink colors of each procedural print also color its current.
     var flowPalette: FluidPalette {
         let cover = artwork

@@ -25,6 +25,18 @@ struct ShowcaseFile: Identifiable {
     let url: URL
     let isVideo: Bool
     var id: URL { url }
+
+    /// A force quit can skip both cancellation and preview dismissal.
+    static func removeAbandonedExports(in directory: URL = FileManager.default.temporaryDirectory) {
+        let manager = FileManager.default
+        guard let files = try? manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.isRegularFileKey])
+        else { return }
+        for file in files where file.lastPathComponent.hasPrefix("WakeUI-") &&
+            (file.pathExtension == "png" || file.pathExtension == "mp4") {
+            guard (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { continue }
+            try? manager.removeItem(at: file)
+        }
+    }
 }
 
 @MainActor @Observable
@@ -38,6 +50,25 @@ final class StageRecorder {
     var error: String?
     @ObservationIgnored private var capture: Task<Void, Never>?
     @ObservationIgnored private var lastFile: URL?
+
+    // The idle timer is shared by every window, even if two are recording at once.
+    private static var activeMovies = 0
+    private static var previousIdleTimerDisabled = false
+
+    private static func beginMovie() {
+        if activeMovies == 0 {
+            previousIdleTimerDisabled = UIApplication.shared.isIdleTimerDisabled
+            UIApplication.shared.isIdleTimerDisabled = true
+        }
+        activeMovies += 1
+    }
+
+    private static func endMovie() {
+        activeMovies -= 1
+        if activeMovies == 0 {
+            UIApplication.shared.isIdleTimerDisabled = previousIdleTimerDisabled
+        }
+    }
 
     enum Problem: LocalizedError {
         case missingStage, buffer, encode, rotated
@@ -63,6 +94,8 @@ final class StageRecorder {
             .appendingPathExtension(movie ? "mp4" : "png")
         capture = Task { [weak self] in
             guard let self else { return }
+            if movie { Self.beginMovie() }
+            defer { if movie { Self.endMovie() } }
             do {
                 try await Task.sleep(for: .milliseconds(550))
                 guard let view = self.view, view.window != nil, view.bounds.width > 0, view.bounds.height > 0 else {
@@ -95,7 +128,13 @@ final class StageRecorder {
         }
     }
 
-    func cancel() { capture?.cancel() }
+    func cancel(interrupted: Bool = false) {
+        guard let capture, !capture.isCancelled else { return }
+        capture.cancel()
+        if interrupted {
+            error = "The export was interrupted. Keep WakeUI open until the preview appears and try again."
+        }
+    }
 
     func clearFile() {
         if let lastFile { try? FileManager.default.removeItem(at: lastFile) }
@@ -188,6 +227,8 @@ struct ShowcasePreview: View {
                             .onDisappear { player?.pause() }
                     } else if let image = UIImage(contentsOfFile: file.url.path) {
                         Image(uiImage: image).resizable().scaledToFit()
+                            .accessibilityLabel("Exported wallpaper")
+                            .accessibilityIdentifier("exportedWallpaper")
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

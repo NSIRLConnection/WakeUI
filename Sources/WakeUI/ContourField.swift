@@ -7,7 +7,27 @@ final class ContourField: Sendable, Hashable {
     let width: Int
     let height: Int
     let padding: Int
-    let texels: [SIMD4<Float16>]
+    let texels: [Texel]
+
+    #if arch(x86_64)
+    // Swift has no Float16 on Intel. Store the same RGBA16Float bits directly.
+    typealias Texel = SIMD4<UInt16>
+    private typealias Coordinate = Float
+    private static let halfOne: UInt16 = 0x3c00
+
+    // Offsets are multiples of 0.5 in -511.5...511.5 for a 1024-pixel mask.
+    // Every nonzero value fits binary16 exactly, without rounding or subnormals.
+    private static func halfOffset(_ value: Float) -> UInt16 {
+        guard value != 0 else { return 0 }
+        let sign: UInt16 = value < 0 ? 0x8000 : 0
+        let exponent = UInt16(value.exponent + 15) << 10
+        let fraction = UInt16(value.significandBitPattern >> (Float.significandBitCount - 10))
+        return sign | exponent | fraction
+    }
+    #else
+    typealias Texel = SIMD4<Float16>
+    private typealias Coordinate = Float16
+    #endif
 
     init?(mask: AlphaMask, alphaThreshold: Double = 0.5) {
         guard (1...1024).contains(mask.width), (1...1024).contains(mask.height),
@@ -22,7 +42,7 @@ final class ContourField: Sendable, Hashable {
         let margin = 64
         let stride = mask.width + margin * 2
         let rows = mask.height + margin * 2
-        var pixels = [SIMD4<Float16>](repeating: .zero, count: stride * rows)
+        var pixels = [Texel](repeating: .zero, count: stride * rows)
         var unvisited = mask.coverage
         var region = [Int]()
         for seed in unvisited.indices where unvisited[seed] >= cutoff {
@@ -54,11 +74,16 @@ final class ContourField: Sendable, Hashable {
 
             // Fix x and y at the same center for every point on this boundary.
             // Both components are stored so changing flow direction needs no rebuild.
-            let midX = Float16(left + right) / 2, midY = Float16(top + bottom) / 2
+            let midX = Coordinate(left + right) / 2, midY = Coordinate(top + bottom) / 2
             for i in region {
                 let x = i % mask.width, y = i / mask.width
-                pixels[(y + margin) * stride + x + margin] =
-                    [midX - Float16(x), midY - Float16(y), 1, 1]
+                let dx = midX - Coordinate(x), dy = midY - Coordinate(y)
+                #if arch(x86_64)
+                let texel: Texel = [Self.halfOffset(dx), Self.halfOffset(dy), Self.halfOne, Self.halfOne]
+                #else
+                let texel: Texel = [dx, dy, 1, 1]
+                #endif
+                pixels[(y + margin) * stride + x + margin] = texel
             }
         }
         width = stride

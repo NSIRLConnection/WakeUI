@@ -106,11 +106,16 @@ struct FluidLayer: View {
     let size: CGSize
     let picture: FluidPicture?
     @Environment(\.self) private var environment
-    @State private var loaded: (Key, MTLTexture)?
+    var cache: PipelineCache = .shared
+    @State private var loaded: (request: Request, texture: MTLTexture)?
+
+    private struct Request: Equatable {
+        let key: Key
+        let size: CGSize
+    }
 
     private struct Key: Equatable {
         let image: Image
-        let size: CGSize
         let scale: CGFloat
         let scheme: ColorScheme
         let standalone: Bool
@@ -124,36 +129,62 @@ struct FluidLayer: View {
     }
 
     var body: some View {
-        let key = picture.map { Key(image: $0.image, size: size, scale: environment.displayScale,
+        let key = picture.map { Key(image: $0.image, scale: environment.displayScale,
                                     scheme: environment.colorScheme, standalone: $0.standalone,
                                     variants: environment.symbolVariants, imageScale: environment.imageScale,
                                     font: environment.font, direction: environment.layoutDirection,
                                     dynamicType: environment.dynamicTypeSize, weight: environment.legibilityWeight,
                                     locale: environment.locale) }
+        // Observe shared success even after this view has exhausted its retries.
+        let pipelines = cache.ready
+        let request = pipelines == nil ? nil : key.map { Request(key: $0, size: size) }
         let backdrop = picture.flatMap { item -> FlowBackdrop? in
-            guard let loaded, loaded.0 == key else { return nil }
-            return FlowBackdrop(texture: loaded.1, standalone: item.standalone,
+            // Keep the last frame visible until the replacement is uploaded.
+            guard let loaded, loaded.request.key.standalone == item.standalone else { return nil }
+            return FlowBackdrop(texture: loaded.texture, standalone: item.standalone,
                                 refraction: item.strength, reveal: item.reveal)
         }
         Group {
             if let picture, picture.standalone, backdrop == nil {
                 picture.image
+            } else if let pipelines {
+                FluidSurface(pipelines: pipelines, configuration: configuration, isPaused: isPaused,
+                             controller: controller, elements: elements, backdrop: backdrop)
             } else {
-                FluidSurface(configuration: configuration, isPaused: isPaused, controller: controller,
-                             elements: elements, backdrop: backdrop)
+                Color.clear
             }
         }
-        .onChange(of: key, initial: true) {
-            guard let key else { loaded = nil; return }
-            guard loaded?.0 != key else { return }
-            loaded = Self.upload(key, environment: environment).map { (key, $0) }
+        .task {
+            for delay in [0, 150, 450] {
+                guard cache.ready == nil else { return }
+                if delay > 0 { try? await Task.sleep(for: .milliseconds(delay)) }
+                guard !Task.isCancelled else { return }
+                do {
+                    _ = try await cache.load()
+                    return
+                } catch {
+                    if delay == 450 { FluidSurface.Coordinator.reportFailure(error) }
+                }
+            }
+        }
+        .task(id: request) {
+            guard let pipelines else { return }
+            guard loaded?.request != request else { return }
+            guard let request else { loaded = nil; return }
+            let size = request.size
+            guard size.width >= 1, size.height >= 1, size.width.isFinite, size.height.isFinite else { return }
+            // Stretch the last texture during a resize. SwiftUI cancels pending
+            // work as the layout changes, so only the settled size is uploaded.
+            if loaded?.request.key == request.key {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            guard !Task.isCancelled else { return }
+            loaded = Self.upload(request, environment: environment, device: pipelines.device).map { (request, $0) }
         }
     }
 
-    private static func upload(_ key: Key, environment: EnvironmentValues) -> MTLTexture? {
-        let size = key.size
-        guard size.width >= 1, size.height >= 1, size.width.isFinite, size.height.isFinite,
-              let pipelines = try? FlowPipelines.shared.get() else { return nil }
+    private static func upload(_ request: Request, environment: EnvironmentValues, device: MTLDevice) -> MTLTexture? {
+        let size = request.size, key = request.key
         let image = Group {
             if key.standalone { key.image }
             else { key.image.resizable().scaledToFill() }
@@ -176,7 +207,7 @@ struct FluidLayer: View {
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm,
                             width: width, height: height, mipmapped: false)
         descriptor.usage = .shaderRead
-        guard let texture = pipelines.device.makeTexture(descriptor: descriptor) else { return nil }
+        guard let texture = device.makeTexture(descriptor: descriptor) else { return nil }
         texture.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0,
                         withBytes: bytes, bytesPerRow: width * 4)
         return texture
@@ -185,16 +216,14 @@ struct FluidLayer: View {
 
 private struct RevealModifier: ViewModifier {
     let progress: Double
-    @Environment(\.layoutDirection) private var direction
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content
             .opacity(reduceMotion ? progress : 1)
-            .mask {
-                RippleFront(progress: reduceMotion ? 1 : progress)
-                    .scaleEffect(x: direction == .rightToLeft ? -1 : 1, y: 1)
-            }
+            // Shapes already mirror in right-to-left layouts. Keep the same
+            // modifier at both endpoints to preserve the content's state.
+            .clipShape(RippleFront(progress: reduceMotion ? 1 : progress))
             .allowsHitTesting(progress > 0)
             .accessibilityHidden(progress == 0)
     }
@@ -209,20 +238,25 @@ struct RippleFront: Shape {
 
     func path(in rect: CGRect) -> Path {
         guard progress > 0 else { return Path() }
-        if progress >= 1 { return Path(rect) }
+        if progress >= 1 { return Path(.infinite) }
+        // Only the advancing edge should clip shadows and overlaid badges.
+        let bleed = max(64, rect.width, rect.height)
+        let outer = rect.insetBy(dx: -bleed, dy: -bleed)
         var path = Path()
         let steps = max(32, min(512, Int(rect.height / 2)))
         let amplitude = sin(progress * .pi) * min(55, rect.width * 0.16)
-        path.move(to: rect.origin)
+        path.move(to: outer.origin)
         for i in 0...steps {
             let y = Double(i) / Double(steps)
             let phase = 15 * y + progress * 9
             let ripple = 0.55 * sin(phase) + 0.25 * cos(phase * 2.5 - progress * 7)
                 + 0.14 * sin(phase * 5.2 + progress)
             let x = rect.minX + rect.width * progress + amplitude * ripple
+            if i == 0 { path.addLine(to: CGPoint(x: x, y: outer.minY)) }
             path.addLine(to: CGPoint(x: x, y: rect.minY + rect.height * y))
+            if i == steps { path.addLine(to: CGPoint(x: x, y: outer.maxY)) }
         }
-        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: outer.minX, y: outer.maxY))
         path.closeSubpath()
         return path
     }

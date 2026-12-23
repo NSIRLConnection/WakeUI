@@ -1,8 +1,9 @@
 import Metal
 import Foundation
+import Observation
 
 enum FlowError: Error {
-    case noGPU, missingShader, allocationFailed, unavailableEncoder
+    case noGPU, missingShader, allocationFailed, unavailableEncoder, unsupportedThreadgroup, gpuFailure
 }
 
 extension MTLComputeCommandEncoder {
@@ -16,11 +17,33 @@ extension MTLComputeCommandEncoder {
     }
 }
 
-/// Immutable pipelines can be shared, but each surface owns its two history textures.
-@MainActor
-final class FlowPipelines {
-    static let shared = Result { try FlowPipelines() }
+/// All surfaces join a single compilation. A failed attempt can be retried
+/// when the next surface appears. Only the creator retires a pending task.
+@MainActor @Observable
+final class PipelineCache {
+    static let shared = PipelineCache()
+    private(set) var ready: FlowPipelines?
+    @ObservationIgnored private var pending: Task<FlowPipelines, Error>?
+    private let build: @Sendable () throws -> FlowPipelines
 
+    init(build: @escaping @Sendable () throws -> FlowPipelines = { try FlowPipelines() }) {
+        self.build = build
+    }
+
+    func load() async throws -> FlowPipelines {
+        if let ready { return ready }
+        if let pending { return try await pending.value }
+        let work = Task.detached(priority: .userInitiated, operation: build)
+        pending = work
+        defer { pending = nil }
+        let pipelines = try await work.value
+        ready = pipelines
+        return pipelines
+    }
+}
+
+/// Immutable pipelines can be shared, but each surface owns its history textures.
+final class FlowPipelines: Sendable {
     let device: MTLDevice
     let queue: MTLCommandQueue
     let field: MTLComputePipelineState
@@ -32,7 +55,7 @@ final class FlowPipelines {
     let particles: MTLComputePipelineState
     let drawParticles: MTLRenderPipelineState
 
-    private init() throws {
+    init() throws {
         guard let device = MTLCreateSystemDefaultDevice(),
               let queue = device.makeCommandQueue() else { throw FlowError.noGPU }
         self.device = device
@@ -64,6 +87,10 @@ final class FlowPipelines {
         color.sourceAlphaBlendFactor = .one
         color.destinationAlphaBlendFactor = .oneMinusSourceAlpha
         drawParticles = try device.makeRenderPipelineState(descriptor: descriptor)
+
+        let tiled = [field, relaxContours, applyContours, transport, pigment]
+        guard tiled.allSatisfy({ $0.maxTotalThreadsPerThreadgroup >= 16 * 16 }),
+              particles.maxTotalThreadsPerThreadgroup >= 128 else { throw FlowError.unsupportedThreadgroup }
     }
 }
 
@@ -72,11 +99,26 @@ private struct FlowTextures {
     var field: MTLTexture
     var scratch: MTLTexture?
     var density: MTLTexture?
-    var previous: MTLTexture
+    private var previous: MTLTexture
     var next: MTLTexture
+    // A resize can happen many times during a pause. Keep the original
+    // texture until a real step resamples it into the new grid.
+    private var carried: MTLTexture?
+    // The field reads displacement *before* transport, while shading reads
+    // dye *after* it. A paused redraw needs both sides of that same step.
+    private(set) var fieldSource: MTLTexture?
+    var history: MTLTexture { carried ?? previous }
 
-    init(device: MTLDevice, grid: SIMD2<Int>) throws {
+    mutating func advance(reset: Bool) {
+        fieldSource = reset ? nil : history
+        swap(&previous, &next)
+        carried = nil
+    }
+
+    init(device: MTLDevice, grid: SIMD2<Int>, resizing old: FlowTextures?) throws {
         self.grid = grid
+        carried = old?.history
+        fieldSource = old?.fieldSource
         // 16-bit storage also permits bilinear sampling on mobile GPUs
         // without support for filtering 32-bit floating-point textures.
         field = try Self.texture(.rgba16Float, grid: grid, device: device)
@@ -117,20 +159,41 @@ final class FluidEngine {
     let pipelines: FlowPipelines
     private var textures: FlowTextures?
     private var frame = FlowFrame()
-    private var contours = ContourTextures()
+    private let contours = ContourTextures()
     private var points: MTLBuffer?
+    private var pointCount = 0
 
-    init() throws {
-        pipelines = try FlowPipelines.shared.get()
+    init(pipelines: FlowPipelines) {
+        self.pipelines = pipelines
     }
+
+    // Positions are normalized. Keep the existing prefix when density grows,
+    // and never change the visible population during a paused resize.
+    private func preparePoints(count: Int, command: MTLCommandBuffer) throws {
+        let stride = MemoryLayout<SIMD4<Float>>.stride
+        if let points, points.length >= count * stride { return }
+        let capacity = min(16_384, max(count, pointCount * 2))
+        guard let buffer = pipelines.device.makeBuffer(length: capacity * stride, options: .storageModePrivate)
+        else { throw FlowError.allocationFailed }
+        if let points {
+            guard let blit = command.makeBlitCommandEncoder() else { throw FlowError.unavailableEncoder }
+            blit.copy(from: points, sourceOffset: 0, to: buffer, destinationOffset: 0, size: pointCount * stride)
+            blit.endEncoding()
+        }
+        points = buffer
+    }
+
+    // A failed presentation can be retried with the existing history. Only
+    // transport and particle updates write state that the next frame reads.
+    enum Submission: Sendable { case redraw, simulation }
 
     /// Supply a single-sample BGRA8 target. The caller owns submission and presentation.
     func encode(into command: MTLCommandBuffer, pass: MTLRenderPassDescriptor,
                 size: CGSize, configuration: FluidConfiguration, elements: [FluidElement],
-                step: Float, input: FluidInput = .init(), backdrop: FlowBackdrop? = nil) throws {
+                step: Float, input: FluidInput = .init(), backdrop: FlowBackdrop? = nil) throws -> Submission {
         let space = FlowSpace(size: size, direction: configuration.direction)
         if textures?.grid != space.grid {
-            textures = try FlowTextures(device: pipelines.device, grid: space.grid)
+            textures = try FlowTextures(device: pipelines.device, grid: space.grid, resizing: textures)
         }
         guard var grid = textures else { throw FlowError.allocationFailed }
         let boundaries = try contours.prepare(elements: elements, pipelines: pipelines, command: command)
@@ -139,70 +202,97 @@ final class FluidEngine {
         var (uniforms, bodies) = frame.update(space: space, configuration: configuration,
                                               elements: elements, step: step, input: input)
         if let backdrop { uniforms.optics = backdrop.optics }
-        var pulses = input.pulses.map { FlowPulse($0, space: space) }
-        if pulses.isEmpty { pulses.append(FlowPulse()) }
+        var pulses: [FlowPulse] = []
+        pulses.reserveCapacity(max(1, input.pulses.count))
         // Metal requires the pointer binding even when the shader will execute zero iterations.
         if bodies.isEmpty { bodies.append(FlowBody(bounds: .zero, properties: .zero)) }
+        var count = 0
+        if configuration.style == .particles && backdrop?.standalone != true {
+            count = uniforms.viewport.w == 0 && pointCount > 0 ? pointCount
+                : Int(min(16_384, max(512, space.size.x * space.size.y / 34)))
+            try preparePoints(count: count, command: command)
+        } else {
+            points = nil
+            pointCount = 0
+        }
+
         guard let compute = command.makeComputeCommandEncoder() else { throw FlowError.unavailableEncoder }
         compute.label = "WakeUI • Stream function and transport"
-        compute.setComputePipelineState(pipelines.field)
-        compute.setBytes(&uniforms, length: MemoryLayout<FlowUniforms>.stride, index: 0)
-        bodies.withUnsafeBytes { bytes in
-            compute.setBytes(bytes.baseAddress!, length: bytes.count, index: 1)
-        }
-        pulses.withUnsafeBytes { bytes in
-            compute.setBytes(bytes.baseAddress!, length: bytes.count, index: 2)
-        }
-        compute.setTexture(grid.field, index: 0)
-        compute.setTexture(grid.previous, index: 1)
-        compute.dispatchCovering(grid.field)
-
-        // Some GPUs cannot read and write an RGBA16Float texture in the same pass.
-        // Alternate the two fields so each contour sees the preceding result.
-        if var target = grid.scratch {
-            compute.setComputePipelineState(pipelines.applyContours)
-            for (index, texture) in boundaries {
-                compute.setTexture(texture, index: 1)
-                compute.setTexture(target, index: 2)
-                compute.setBytes(&bodies[index], length: MemoryLayout<FlowBody>.stride, index: 1)
-                compute.dispatchCovering(target)
-                swap(&grid.field, &target)
-                compute.setTexture(grid.field, index: 0)
+        // Subdivide slow frames only. Reuse the input, contour solutions and
+        // command encoder, and shade just the last step.
+        var submission = Submission.redraw
+        let end = uniforms.viewport.z
+        let steps = max(1, Int(ceil(uniforms.viewport.w / FlowFrame.maximumStep)))
+        uniforms.viewport.w /= Float(steps)
+        for remaining in (0..<steps).reversed() {
+            let offset = Float(remaining) * uniforms.viewport.w
+            uniforms.viewport.z = end - offset * uniforms.settings.x
+            // Each step sees only events active at its end. A new touch near
+            // presentation time must not inject dye into earlier steps.
+            pulses.removeAll(keepingCapacity: true)
+            for var pulse in input.pulses {
+                pulse.age -= offset / Float(FluidController.duration)
+                guard pulse.age >= -0.000001, pulse.age < 1 else { continue }
+                pulse.age = max(0, pulse.age)
+                pulses.append(FlowPulse(pulse, space: space))
             }
-            grid.scratch = target
-        }
+            uniforms.motion.y = Float(pulses.count)
+            if pulses.isEmpty { pulses.append(FlowPulse()) }
+            let advance = uniforms.viewport.w > 0 || uniforms.settings.w != 0
+            let source = advance ? grid.history : grid.fieldSource
+            if source == nil { uniforms.settings.w = 1 }
+            compute.setComputePipelineState(pipelines.field)
+            compute.setBytes(&uniforms, length: MemoryLayout<FlowUniforms>.stride, index: 0)
+            bodies.withUnsafeBytes { bytes in
+                compute.setBytes(bytes.baseAddress!, length: bytes.count, index: 1)
+            }
+            pulses.withUnsafeBytes { bytes in
+                compute.setBytes(bytes.baseAddress!, length: bytes.count, index: 2)
+            }
+            compute.setTexture(grid.field, index: 0)
+            compute.setTexture(source ?? grid.history, index: 1)
+            compute.dispatchCovering(grid.field)
 
-        // Dispatches in a serial compute encoder are ordered. Transport consumes the field above.
-        compute.setComputePipelineState(pipelines.transport)
-        compute.setTexture(grid.previous, index: 1)
-        compute.setTexture(grid.next, index: 2)
-        compute.dispatchCovering(grid.next)
+            // Separate input/output fields support GPUs without read-write RGBA16Float.
+            if var target = grid.scratch {
+                compute.setComputePipelineState(pipelines.applyContours)
+                for (index, texture) in boundaries {
+                    compute.setTexture(texture, index: 1)
+                    compute.setTexture(target, index: 2)
+                    compute.setBytes(&bodies[index], length: MemoryLayout<FlowBody>.stride, index: 1)
+                    compute.dispatchCovering(target)
+                    swap(&grid.field, &target)
+                    compute.setTexture(grid.field, index: 0)
+                }
+                grid.scratch = target
+            }
+
+            // Rebuild the visible field on pause, but never stamp the current
+            // obstacles into the stored dye. A fresh field still needs initialization.
+            if advance {
+                compute.setComputePipelineState(pipelines.transport)
+                compute.setTexture(grid.history, index: 1)
+                compute.setTexture(grid.next, index: 2)
+                compute.dispatchCovering(grid.next)
+                grid.advance(reset: uniforms.settings.w != 0)
+                submission = .simulation
+            }
+            if let points, advance || count != pointCount {
+                var params = SIMD2<UInt32>(UInt32(count), UInt32(pointCount))
+                compute.setComputePipelineState(pipelines.particles)
+                compute.setBuffer(points, offset: 0, index: 1)
+                compute.setBytes(&params, length: MemoryLayout<SIMD2<UInt32>>.stride, index: 2)
+                compute.dispatchThreadgroups(MTLSize(width: (count + 127) / 128, height: 1, depth: 1),
+                                             threadsPerThreadgroup: MTLSize(width: 128, height: 1, depth: 1))
+                pointCount = count
+                submission = .simulation
+            }
+            uniforms.settings.w = 0
+        }
         if let density = grid.density {
             compute.setComputePipelineState(pipelines.pigment)
             compute.setTexture(density, index: 3)
             compute.dispatchCovering(density)
-        }
-
-        // A roughly constant point density, independent of Retina scale.
-        let count = Int(min(16_384, max(512, space.size.x * space.size.y / 34)))
-        if configuration.style == .particles && backdrop?.standalone != true {
-            let length = count * MemoryLayout<SIMD4<Float>>.stride
-            let reset = points?.length != length
-            if reset {
-                points = pipelines.device.makeBuffer(length: length, options: .storageModePrivate)
-            }
-            guard let points else {
-                compute.endEncoding()
-                throw FlowError.allocationFailed
-            }
-            var params = SIMD2<UInt32>(UInt32(count), reset ? 1 : 0)
-            compute.setComputePipelineState(pipelines.particles)
-            compute.setBuffer(points, offset: 0, index: 1)
-            compute.setBytes(&params, length: MemoryLayout<SIMD2<UInt32>>.stride, index: 2)
-            compute.dispatchThreadgroups(MTLSize(width: (count + 127) / 128, height: 1, depth: 1),
-                                         threadsPerThreadgroup: MTLSize(width: 128, height: 1, depth: 1))
-        } else {
-            points = nil
         }
         compute.endEncoding()
 
@@ -213,7 +303,7 @@ final class FluidEngine {
         render.setRenderPipelineState(pipelines.shading)
         render.setFragmentBytes(&uniforms, length: MemoryLayout<FlowUniforms>.stride, index: 0)
         render.setFragmentTexture(grid.field, index: 0)
-        render.setFragmentTexture(grid.next, index: 1)
+        render.setFragmentTexture(grid.history, index: 1)
         render.setFragmentTexture(backdrop?.texture ?? grid.field, index: 2)
         render.setFragmentTexture(grid.density ?? grid.field, index: 3)
         render.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
@@ -222,14 +312,14 @@ final class FluidEngine {
             render.setVertexBytes(&uniforms, length: MemoryLayout<FlowUniforms>.stride, index: 0)
             render.setVertexBuffer(points, offset: 0, index: 1)
             render.setVertexTexture(grid.field, index: 0)
-            render.setVertexTexture(grid.next, index: 1)
+            render.setVertexTexture(grid.history, index: 1)
             render.setVertexTexture(backdrop?.texture ?? grid.field, index: 2)
             var scale = Float(pass.colorAttachments[0].texture?.width ?? 1) / max(1, Float(size.width))
             render.setVertexBytes(&scale, length: MemoryLayout<Float>.stride, index: 2)
             render.drawPrimitives(type: .point, vertexStart: 0, vertexCount: count)
         }
         render.endEncoding()
-        swap(&grid.previous, &grid.next)
         textures = grid
+        return submission
     }
 }

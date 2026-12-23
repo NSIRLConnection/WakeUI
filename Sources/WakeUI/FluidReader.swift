@@ -59,6 +59,7 @@ struct FluidInput {
         let radius: Float
         let velocity: SIMD2<Float>
         var age: Float
+        var isTap = false
     }
 }
 
@@ -66,11 +67,12 @@ struct FluidInput {
 @MainActor
 public final class FluidController {
     static let limit = 16
-    static let duration: TimeInterval = 0.55
+    nonisolated static let duration: TimeInterval = 0.55
 
     private var events: [(start: TimeInterval, pulse: FluidInput.Pulse)] = []
     private var scroll = SIMD2<Float>.zero
     private var tilt = SIMD2<Float>.zero
+    private(set) var tiltStops: UInt64 = 0
 
     /// The point is normalized to the container, with the origin at top left.
     /// Strength is clamped to 0...4, radius is in points and velocity in points/s.
@@ -78,21 +80,24 @@ public final class FluidController {
     public func impulse(at point: UnitPoint, mode: FluidInteraction = .stir,
                         strength: Double = 1, radius: CGFloat = 42, velocity: CGVector = .zero) {
         enqueue(at: point, mode: mode, strength: strength, radius: radius,
-                velocity: velocity, now: CACurrentMediaTime())
+                velocity: velocity, now: CACurrentMediaTime(), isTap: velocity == .zero)
     }
 
     func enqueue(at point: UnitPoint, mode: FluidInteraction, strength: Double,
-                 radius: CGFloat, velocity: CGVector, now: TimeInterval) {
+                 radius: CGFloat, velocity: CGVector, now: TimeInterval, isTap: Bool = false) {
         guard mode != .none, point.x.isFinite, point.y.isFinite, now.isFinite,
               strength.isFinite, strength > 0, radius.isFinite, radius > 0 else { return }
         let position = SIMD2(Float(min(1, max(0, point.x))), Float(min(1, max(0, point.y))))
         let pulse = FluidInput.Pulse(point: position, mode: mode, strength: Float(min(4, strength)),
                                      radius: Float(min(512, max(4, radius))),
-                                     velocity: Self.vector(velocity, limit: 1600), age: 0)
+                                     velocity: Self.vector(velocity, limit: 1600), age: 0, isTap: isTap)
         // A 120 Hz drag can report several samples inside one display interval.
         // Coalesce close samples, keeping independent touches spatially distinct.
+        // Stir taps and drags produce different flow patterns. Keep the first
+        // tap even when a single pixel of motion reports a high velocity.
         if let i = events.lastIndex(where: {
             now - $0.start < 1.0 / 40 && $0.pulse.mode == mode &&
+            (mode != .stir || $0.pulse.isTap == isTap) &&
             distance_squared($0.pulse.point, position) < 0.0004
         }) {
             events.remove(at: i)
@@ -108,6 +113,13 @@ public final class FluidController {
         return SIMD2(Float(value.dx * scale), Float(value.dy * scale))
     }
 
+    func stopTilt() {
+        guard tilt != .zero else { return }
+        tilt = .zero
+        // Every surface sharing this controller can notice a relay restart.
+        tiltStops &+= 1
+    }
+
     func setWind(_ vector: CGVector, source: WindSource) {
         let value = Self.vector(vector, limit: 300)
         switch source {
@@ -116,12 +128,16 @@ public final class FluidController {
         }
     }
 
-    func sample(at time: TimeInterval) -> FluidInput {
-        events.removeAll { time - $0.start >= Self.duration }
+    func sample(at time: TimeInterval, lookback: Float = 0) -> FluidInput {
+        // A fast surface sharing this reader must not retire events that a
+        // slower one still needs. The queue is also bounded by limit.
+        events.removeAll { time - $0.start >= Self.duration + Double(FlowFrame.maximumCatchUp) }
         var input = FluidInput(wind: scroll + tilt)
         for event in events {
+            let elapsed = time - event.start
+            guard elapsed >= 0, elapsed < Self.duration + Double(lookback) else { continue }
             var pulse = event.pulse
-            pulse.age = Float(max(0, (time - event.start) / Self.duration))
+            pulse.age = Float(elapsed / Self.duration)
             input.pulses.append(pulse)
         }
         return input

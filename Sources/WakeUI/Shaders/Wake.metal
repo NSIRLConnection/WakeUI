@@ -60,11 +60,11 @@ kernel void streamField(texture2d<float, access::write> field [[texture(0)]],
         float fade = b.bounds.w * (1.0f - age) * (1.0f - age);
         float bell = exp(-1.45f * d2) * fade;
         float mode = b.details.w;
-        if (mode == 1.0f) {
+        if (mode <= 1.0f) {
             // A translating dipole aligned with the drag or, for a tap, a pair of eddies.
             float2 v = b.details.xy / max(320.0f, length(b.details.xy));
-            float stream = dot(q, float2(-v.y, v.x));
-            if (dot(v,v) < 0.002f) stream = -q.y;
+            // Mode 0 marks a tap explicitly, even a stationary drag stays a drag.
+            float stream = mode == 0.0f ? -q.y : dot(q, float2(-v.y, v.x));
             psi += stream * r * 0.85f * bell;
             impulse += stream * 38.0f * bell;
             injection += 0.85f * bell;
@@ -250,13 +250,22 @@ float filament(float lane, float x, float travel) {
     return (core + 0.20f * exp(-d * d * 18.0f)) * (0.21f + 0.46f * seed + streak * 1.4f);
 }
 
-// Smooth, band-limited texture in the current's material coordinates.
+// Mix the lattice coordinates as integers. Float IDs lose neighboring
+// corners after hours of travel, especially in the finer noise octaves.
+// The two odd multipliers scramble the bits before scaling to [0, 1].
+float noiseHash(uint id) {
+    uint v = id * 0x7feb352du;
+    v = (v ^ (v >> 16)) * 0x846ca68bu;
+    return float(v) * 0x1p-32f;
+}
+
 float valueNoise(float2 p) {
     float2 cell = floor(p), f = fract(p);
     f = f * f * (3.0f - 2.0f * f);
-    float id = cell.x + cell.y * 317.0f;
-    return mix(mix(hash(id), hash(id + 1.0f), f.x),
-               mix(hash(id+317.0f), hash(id+318.0f), f.x), f.y);
+    uint2 c = as_type<uint2>(int2(cell));
+    uint id = c.x + c.y * 317u;
+    return mix(mix(noiseHash(id), noiseHash(id + 1u), f.x),
+               mix(noiseHash(id + 317u), noiseHash(id + 318u), f.x), f.y);
 }
 
 float plume(float2 p) {
@@ -399,7 +408,7 @@ kernel void moveParticles(texture2d<float, access::read> field [[texture(0)]],
                           uint i [[thread_position_in_grid]]) {
     if (i >= params.x) return;
     float id = float(i) + 1.0f;
-    bool reset = params.y != 0 || u.settings.w != 0.0f;
+    bool reset = i >= params.y || u.settings.w != 0.0f;
     if (!reset && u.viewport.w == 0.0f) return;
     float4 old = reset ? float4(0.0f) : state[i];
     float2 uv = old.xy;

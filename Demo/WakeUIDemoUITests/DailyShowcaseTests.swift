@@ -28,6 +28,18 @@ final class DailyShowcaseTests: XCTestCase {
         XCTAssertEqual(title.label, "Glass Tide")
         XCTAssertEqual(app.buttons["dailyPlay"].label, "Play music")
         capture("Now Playing • Glass Tide")
+        let position = app.sliders["Track position"]
+        position.adjust(toNormalizedSliderPosition: 0.55)
+        let before = position.normalizedSliderPosition
+        app.buttons["cinematicMode"].tap()
+        let preview = app.descendants(matching: .any)["previewSong"]
+        let advanced = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == 'Afterglow'"), object: preview)
+        wait(for: [advanced], timeout: 10)
+        app.buttons["stopCinema"].tap()
+        XCTAssertTrue(title.waitForExistence(timeout: 4))
+        XCTAssertEqual(title.label, "Glass Tide")
+        XCTAssertEqual(position.normalizedSliderPosition, before, accuracy: 0.01)
+        XCTAssertEqual(app.buttons["dailyPlay"].label, "Play music")
         app.buttons["dailyPrevious"].tap()
         XCTAssertEqual(title.label, "Halcyon")
     }
@@ -42,6 +54,12 @@ final class DailyShowcaseTests: XCTestCase {
         app.swipeLeft()
         XCTAssertEqual(city.label, "Sapporo")
         capture("Weather • snow")
+        app.buttons["cinematicMode"].tap()
+        let advanced = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == 'Kyoto'"), object: city)
+        wait(for: [advanced], timeout: 9)
+        app.buttons["stopCinema"].tap()
+        XCTAssertTrue(app.buttons["weatherCity2"].waitForExistence(timeout: 4))
+        XCTAssertEqual(city.label, "Sapporo")
     }
 
     func testBreathingPaceAndReset() {
@@ -82,5 +100,20 @@ final class DailyShowcaseTests: XCTestCase {
         let arrived = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "180 m"), object: meter)
         wait(for: [arrived], timeout: 8)
         capture("Ocean Depths • moon jelly")
+
+        let preview = app.buttons["cinematicMode"]
+        preview.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["oceanPreview2"].waitForExistence(timeout: 9))
+        app.buttons["stopCinema"].tap()
+        XCTAssertTrue(deeper.waitForExistence(timeout: 4))
+        XCTAssertEqual(meter.label, "180 m")
+
+        // A fresh preview starts at the surface without changing the interactive dive.
+        preview.tap()
+        let surface = app.descendants(matching: .any)["oceanPreview0"]
+        XCTAssertTrue(surface.exists || surface.waitForExistence(timeout: 1))
+        app.buttons["stopCinema"].tap()
+        XCTAssertTrue(deeper.waitForExistence(timeout: 4))
+        XCTAssertEqual(meter.label, "180 m")
     }
 }

@@ -3,6 +3,10 @@ import WakeUI
 
 @main
 struct WakeUIDemoApp: App {
+    init() {
+        ShowcaseFile.removeAbandonedExports()
+    }
+
     var body: some Scene {
         WindowGroup {
             ShowcaseRoot()

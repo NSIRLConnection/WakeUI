@@ -34,25 +34,25 @@ struct DepthsScene: View {
     @Environment(\.showcaseExporting) private var exporting
     @State private var offset = 0.0
     @State private var selectedZone: Int? = 0
+    private var autoplay: Bool { cinematic && !exporting }
 
     var body: some View {
         GeometryReader { geo in
-            if exporting {
-                ocean(geo.size, page: offset.rounded())
-            } else if cinematic {
-                DailyTimeline(paused: paused) { time in
-                    // Descend, turn around at the garden, then resurface.
-                    let total = time / 2.55
-                    let phase = max(0, ((total - floor(total)) - 0.52) / 0.48)
-                    let step = floor(total) + (1 - cos(phase * .pi)) * 0.5
-                    let page = 4 - abs(4 - step.truncatingRemainder(dividingBy: 8))
-                    ocean(geo.size, page: page)
-                }
-            } else {
-                ocean(geo.size, page: offset)
+            // Keep the same fluid surface and its ink when switching to the export layout.
+            DailyTimeline(paused: paused, active: autoplay) { time in
+                ocean(geo.size, page: page(at: time))
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
+
+    private func page(at time: Double) -> Double {
+        guard autoplay else { return exporting ? offset.rounded() : offset }
+        // Descend, turn around at the garden, then resurface.
+        let total = time / 2.55
+        let phase = max(0, ((total - floor(total)) - 0.52) / 0.48)
+        let step = floor(total) + (1 - cos(phase * .pi)) * 0.5
+        return 4 - abs(4 - step.truncatingRemainder(dividingBy: 8))
     }
 
     private func ocean(_ size: CGSize, page: Double) -> some View {
@@ -72,6 +72,11 @@ struct DepthsScene: View {
             }
             .allowsHitTesting(false)
             DailyShade(top: 0.75, bottom: 0.95)
+            // Preserve the interactive scroll position while autoplay uses its own page.
+            scroll(size)
+                .opacity(cinematic ? 0 : 1)
+                .allowsHitTesting(!cinematic)
+                .accessibilityHidden(cinematic)
             if cinematic {
                 // Offset pages in the same coordinate space as the interactive dive.
                 ForEach(DiveZone.allCases, id: \.self) { zone in
@@ -79,10 +84,12 @@ struct DepthsScene: View {
                     if abs(displacement) < 1 {
                         divePage(zone, size: size, visible: true)
                             .offset(y: displacement * size.height)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(zone.title)
+                            .accessibilityIdentifier("oceanPreview\(zone.rawValue)")
+                            .accessibilityHidden(zone.rawValue != Int(page.rounded()))
                     }
                 }
-            } else {
-                scroll(size)
             }
             if !cinematic {
                 VStack {
@@ -120,7 +127,8 @@ struct DepthsScene: View {
                 VStack(spacing: 0) {
                     ForEach(DiveZone.allCases, id: \.self) { zone in
                         let difference = abs(Double(zone.rawValue) - offset)
-                        divePage(zone, size: size, visible: difference < 1)
+                        // Hidden pages must not register obstacles in the preview.
+                        divePage(zone, size: size, visible: !cinematic && difference < 1)
                             .id(zone.rawValue)
                     }
                 }
@@ -128,6 +136,7 @@ struct DepthsScene: View {
                 .onGeometryChange(for: CGFloat.self) { proxy in
                     proxy.frame(in: .named("oceanDive")).minY
                 } action: { top in
+                    guard !cinematic else { return }
                     offset = min(4, max(0, -top / max(1, size.height)))
                 }
             }

@@ -55,8 +55,11 @@ struct WeatherScene: View {
     @Environment(\.showcasePaused) private var paused
     @Environment(\.showcaseExporting) private var exporting
     @State private var index = 0
+    @State private var previewIndex: Int?
     private var autoAdvance: Bool { cinematic && !exporting && !paused }
-    private var card: WeatherCard { WeatherCard.places[index] }
+    private var card: WeatherCard {
+        WeatherCard.places[cinematic && !exporting ? previewIndex ?? index : index]
+    }
 
     var body: some View {
         GeometryReader { bounds in
@@ -150,17 +153,20 @@ struct WeatherScene: View {
                 change(by: d.width < 0 ? 1 : -1)
             })
             .accessibilityAction(named: "Next city") { change(by: 1) }
+            .onChange(of: cinematic) { previewIndex = nil }
             .task(id: autoAdvance) {
                 guard autoAdvance else { return }
                 while !Task.isCancelled {
                     do { try await Task.sleep(for: .seconds(3.6)) } catch { return }
-                    change(by: 1)
+                    guard !Task.isCancelled else { return }
+                    previewIndex = ((previewIndex ?? index) + 1) % WeatherCard.places.count
                 }
             }
         }
     }
 
     private func change(by step: Int) {
+        guard !cinematic else { return }
         let count = WeatherCard.places.count
         index = (index + count + step) % count
     }

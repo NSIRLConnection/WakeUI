@@ -65,10 +65,10 @@ struct ImageMaskTests {
         let mask = try #require(AlphaMask.render(image, size: size, environment: EnvironmentValues()))
         let standard = try #require(ContourField(mask: mask))
         let sensitive = try #require(ContourField(mask: mask, alphaThreshold: 0.2))
-        func solid(_ field: ContourField, _ x: Int, _ y: Int) -> Float16 {
+        func solid(_ field: ContourField, _ x: Int, _ y: Int) -> Float {
             let column = (2 * x + 1) * mask.width / 10 + field.padding
             let row = (2 * y + 1) * mask.height / 6 + field.padding
-            return field.texels[row * field.width + column].z
+            return field.rgba(at: row * field.width + column).z
         }
         #expect(solid(standard, 4, 0) == 0)
         #expect(solid(sensitive, 4, 0) == 1)

@@ -91,4 +91,66 @@ final class TactileShowcaseTests: XCTestCase {
         compare.tap()
         XCTAssertTrue(lane.waitForNonExistence(timeout: 3))
     }
+
+    func testPausedTunnelWallpaperPreservesDye() throws {
+        let app = launch("tunnel")
+        let dye = app.buttons["tunnelDye"]
+        XCTAssertTrue(dye.waitForExistence(timeout: 8))
+        let playback = app.buttons["scenePlayback"]
+        if playback.label == "Resume" { playback.tap() }
+        // Slow the stream so all three bright dye trails stay near the inlet.
+        app.sliders["Speed"].adjust(toNormalizedSliderPosition: 0)
+        let top = app.buttons["tunnelA"].frame.maxY
+        let inlet = CGRect(x: 0, y: top, width: app.frame.width * 0.23, height: dye.frame.minY - top)
+
+        func wallpaperBrightness() throws -> Double {
+            app.buttons["exportScene"].tap()
+            app.buttons["Export wallpaper"].tap()
+            let image = app.images["exportedWallpaper"]
+            XCTAssertTrue(image.waitForExistence(timeout: 10))
+            // The preview decodes the saved PNG. Sample the inlet around all
+            // three jets using the fitted image's coordinates.
+            let bounds = image.frame
+            let strip = CGRect(x: bounds.minX, y: bounds.minY + bounds.height * 0.22,
+                               width: bounds.width * 0.23, height: bounds.height * 0.56)
+            return try brightness(of: app, in: strip)
+        }
+
+        playback.tap()
+        let empty = try brightness(of: app, in: inlet)
+        let emptyWallpaper = try wallpaperBrightness()
+        app.buttons["Done"].tap()
+        XCTAssertTrue(dye.waitForExistence(timeout: 5))
+
+        playback.tap()
+        dye.tap()
+        playback.tap()
+        XCTAssertEqual(playback.label, "Resume")
+        let painted = try brightness(of: app, in: inlet)
+        XCTAssertGreaterThan(painted, empty + 3)
+        capture("Tunnel • paused dye")
+        let paintedWallpaper = try wallpaperBrightness()
+        XCTAssertGreaterThan(paintedWallpaper, emptyWallpaper + max(3, (painted - empty) * 0.5))
+        capture("Tunnel • wallpaper")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(dye.waitForExistence(timeout: 5))
+        XCTAssertEqual(playback.label, "Resume")
+        XCTAssertGreaterThan(try brightness(of: app, in: inlet), empty + (painted - empty) * 0.5)
+        capture("Tunnel • restored dye")
+    }
+
+    private func brightness(of app: XCUIApplication, in rect: CGRect) throws -> Double {
+        let shot = try XCTUnwrap(app.screenshot().image.cgImage)
+        let scale = CGFloat(shot.width) / app.frame.width
+        let crop = try XCTUnwrap(shot.cropping(to: rect.applying(CGAffineTransform(scaleX: scale, y: scale))))
+        var samples = [UInt8](repeating: 0, count: 32 * 64)
+        try samples.withUnsafeMutableBytes { bytes in
+            let context = try XCTUnwrap(CGContext(data: bytes.baseAddress, width: 32, height: 64,
+                bitsPerComponent: 8, bytesPerRow: 32, space: CGColorSpaceCreateDeviceGray(),
+                bitmapInfo: CGImageAlphaInfo.none.rawValue))
+            context.interpolationQuality = .high
+            context.draw(crop, in: CGRect(x: 0, y: 0, width: 32, height: 64))
+        }
+        return samples.reduce(0.0) { $0 + Double($1) } / Double(samples.count)
+    }
 }

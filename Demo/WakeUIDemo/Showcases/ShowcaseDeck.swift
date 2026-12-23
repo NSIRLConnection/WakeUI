@@ -86,14 +86,14 @@ struct ShowcaseDeck: View {
         .statusBarHidden(clean)
         .persistentSystemOverlays(clean ? .hidden : .automatic)
         .onChange(of: phase) { _, newPhase in
-            if newPhase != .active { recorder.cancel() }
+            if newPhase != .active { recorder.cancel(interrupted: true) }
         }
         .onDisappear { recorder.cancel() }
         .sheet(item: $recorder.item, onDismiss: recorder.clearFile) {
             ShowcasePreview(file: $0)
         }
         .alert("Couldn’t export", isPresented: Binding(
-            get: { recorder.error != nil }, set: { if !$0 { recorder.error = nil } }
+            get: { phase == .active && recorder.error != nil }, set: { if !$0 { recorder.error = nil } }
         )) {
             Button("OK") { recorder.error = nil }
         } message: { Text(recorder.error ?? "") }

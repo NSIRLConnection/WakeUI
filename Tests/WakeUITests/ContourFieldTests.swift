@@ -1,5 +1,23 @@
+import Accelerate
 import Testing
 @testable import WakeUI
+
+extension ContourField {
+    // Read the upload bytes as RGBA16Float independently of the CPU representation.
+    func rgba(at index: Int) -> SIMD4<Float> {
+        var raw = texels[index]
+        var result = SIMD4<Float>.zero
+        withUnsafeMutableBytes(of: &raw) { input in
+            withUnsafeMutableBytes(of: &result) { output in
+                var source = vImage_Buffer(data: input.baseAddress, height: 1, width: 4, rowBytes: input.count)
+                var target = vImage_Buffer(data: output.baseAddress, height: 1, width: 4, rowBytes: output.count)
+                let status = vImageConvert_Planar16FtoPlanarF(&source, &target, 0)
+                precondition(status == kvImageNoError)
+            }
+        }
+        return result
+    }
+}
 
 struct ContourFieldTests {
     private func mask(_ ink: (Int, Int) -> Bool) -> AlphaMask {
@@ -7,8 +25,22 @@ struct ContourFieldTests {
         return AlphaMask(width: 13, height: 13, coverage: coverage)
     }
 
-    private func pixel(_ field: ContourField, _ x: Int, _ y: Int) -> SIMD4<Float16> {
-        field.texels[(y + field.padding) * field.width + x + field.padding]
+    private func pixel(_ field: ContourField, _ x: Int, _ y: Int) -> SIMD4<Float> {
+        field.rgba(at: (y + field.padding) * field.width + x + field.padding)
+    }
+
+    @Test func rgba16FloatLayoutCoversEveryHalfPixelOffset() throws {
+        #expect(MemoryLayout<ContourField.Texel>.stride == 8)
+        // Odd widths give integer offsets and even widths give half-integers.
+        for width in [1023, 1024] {
+            let row = AlphaMask(width: width, height: 1, coverage: .init(repeating: 255, count: width))
+            let field = try #require(ContourField(mask: row))
+            for x in 0..<width {
+                let offset = Float(width - 1) / 2 - Float(x)
+                #expect(pixel(field, x, 0) == SIMD4<Float>(offset, 0, 1, 1))
+            }
+            #expect(pixel(field, -1, 0) == .zero)
+        }
     }
 
     @Test func adjacentStemsHaveSeparateCenters() throws {
@@ -42,7 +74,7 @@ struct ContourFieldTests {
         #expect(pixel(field, 6, 6).z == 0)
         #expect(pixel(field, 6, 2).z == 1)
         #expect(pixel(field, 6, 0).z == 0)
-        #expect(field.texels.allSatisfy { (0...1).contains($0.w) })
+        #expect(field.texels.indices.allSatisfy { (0...1).contains(field.rgba(at: $0).w) })
     }
 
     @Test func thresholdIncludesEqualAlphaAndNeverFillsClearPixels() throws {

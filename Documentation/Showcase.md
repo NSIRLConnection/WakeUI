@@ -1,6 +1,6 @@
 # WakeUI Showcase
 
-[Watch the 48-second tour](https://github.com/NSIRLConnection/WakeUI-Media/blob/1.0.0/Documentation/Showcase.mp4) · [Open the Xcode project](../Demo/WakeUIDemo.xcodeproj) · [Browse scene sources](../Demo/WakeUIDemo/Showcases)
+[Watch the 48-second tour](https://github.com/NSIRLConnection/WakeUI-Media/blob/1.0.1/Documentation/Showcase.mp4) · [Open the Xcode project](../Demo/WakeUIDemo.xcodeproj) · [Browse scene sources](../Demo/WakeUIDemo/Showcases)
 
 <img src="Showcase/Aquarium.jpg" width="175" alt="Swimming koi bending turquoise currents"> <img src="Showcase/NowPlaying.jpg" width="175" alt="A vinyl sleeve surrounded by copper and plum silk"> <img src="Showcase/WindTunnel.jpg" width="175" alt="Wind flowing around a wing and a car in two separate lanes"> <img src="Showcase/GlassHome.jpg" width="175" alt="A grid of glass icons splitting a blue and rose current">
 
@@ -31,11 +31,11 @@ The rows follow the movie in order. To jump straight to a scene, add `-showcase`
 
 ## Cinematic Mode and export
 
-- Tap the **play banner** to loop all 16 scenes, seven seconds each. Tap anywhere to return to the grid. The viewfinder in a scene plays only that scene. Tap again to restore its controls.
+- Tap the **play banner** to loop all 16 scenes, seven seconds each. Tap anywhere to return to the grid. The viewfinder in a scene plays only that scene. Tap again to restore its controls. The song, city and ocean depth you chose are restored when their previews end. Each Ocean Depths preview starts at the surface.
 - The **record button** next to the browser title makes a silent movie with three seconds per scene. Tap the tour to cancel. The sample tour starts fresh. Both the tour and the gallery’s automatic slideshow use only built-in photos.
-- The **share button** in an individual scene offers a wallpaper PNG or a 12-second silent movie. The scene fills the display and the toolbar disappears. During a movie, tap Cancel recording to stop without saving. Keep the demo active and the device in one orientation until the preview opens. The preview lets you save or share the result using the system share sheet.
+- The **share button** in an individual scene offers a wallpaper PNG or a 12-second silent movie. The scene fills the display and the toolbar disappears. During a movie, tap Cancel recording to stop without saving. The demo keeps the display awake while recording. Keep the demo active and the device in one orientation until the preview opens. If the recording is interrupted, return to the scene and try again. The preview lets you save or share the result using the system share sheet.
 - **Pause** stops the scene. Reduce Motion starts interactive scenes paused. Press Resume for motion or explicitly start a cinematic preview.
-- Exports capture just the scene. A photo or text you added to that scene may appear. The demo writes a temporary file and removes it when you dismiss its preview. Movies use H.264 with a 1,440-pixel maximum long edge and target 24 fps. The recorder can skip frames under load.
+- Exports capture just the scene. A photo or text you added to that scene may appear. The demo writes a temporary file and removes it when you dismiss its preview. If the demo quits unexpectedly, it removes abandoned exports on the next launch. Movies use H.264 with a 1,440-pixel maximum long edge and target 24 fps. The recorder can skip frames under load.
 
 ## Data and credits
 

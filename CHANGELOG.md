@@ -1,3 +1,18 @@
+# WakeUI 1.0.1
+
+- Preserved steering and moving-obstacle glow while paused, including at zero speed. Smoothed steering on resume and kept stir taps through small follow-up movements.
+- Accounted for uneven frame intervals and timed touch input within slow frames.
+- Kept static image and text obstacles in place while resizing. Improved recovery from temporary rendering failures.
+- Restarted Ocean Depths at the surface when re-entering Cinematic Mode. Added coverage for the exported wallpaper itself.
+
+- Added Intel macOS builds with the same half-float texture format. Apple silicon keeps its native `Float16` path.
+- Moved shared Metal pipeline creation off the main actor. A failed load can be retried. The macOS surface now specifies sRGB explicitly.
+- Preserved paused input, ink and particles across layout changes and wallpaper export. Backdrop and refraction uploads now wait for resizing to settle.
+- Fixed slow drags, crosswind reversals and motion at low requested frame rates.
+- Improved long-running animation precision. Ink, Smoke and backdrop reveal use a new noise pattern to preserve fine detail over time.
+- Fixed right-to-left reveals and preserved shadows and badges when fully revealed or using Reduce Motion. Apply `.clipped()` to keep a hard edge.
+- Kept the selected song and city after cinematic previews. The demo prevents Auto-Lock while recording, reports interruptions and cleans up abandoned exports on launch.
+
 # Demo update
 
 - Added [16 interactive showcases](Documentation/Showcase.md), a hands-free tour, wallpaper export and silent recording.

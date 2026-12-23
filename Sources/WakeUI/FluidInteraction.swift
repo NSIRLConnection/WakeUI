@@ -114,8 +114,9 @@ final class InputRelay {
         guard let point = sample.unitPoint(in: bounds) else { return }
         let velocity = previous.map { sample.velocity(from: $0) } ?? .zero
         if settings.mode != .none && settings.strength > 0 {
-            controller?.impulse(at: point, mode: settings.mode,
-                                strength: settings.strength, velocity: velocity)
+            controller?.enqueue(at: point, mode: settings.mode, strength: settings.strength,
+                                radius: 42, velocity: velocity, now: CACurrentMediaTime(),
+                                isTap: previous == nil)
         }
         if previous != nil { scroll(velocity) }
     }
@@ -167,6 +168,6 @@ final class InputRelay {
 
     func stop() {
         if settings.scroll > 0 { stopScroll() }
-        if settings.tilt > 0 { controller?.setWind(.zero, source: .tilt) }
+        if settings.tilt > 0 { controller?.stopTilt() }
     }
 }
