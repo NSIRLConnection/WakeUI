@@ -21,6 +21,29 @@ final class PlayShowcaseTests: XCTestCase {
         add(shot)
     }
 
+    func testPaperBoatsLaunchMoveStoneAndReset() {
+        let app = launch("boats")
+        let launch = app.buttons["boatsLaunch"]
+        let count = app.staticTexts["boatsAfloat"]
+        XCTAssertTrue(launch.waitForExistence(timeout: 5))
+        XCTAssertEqual(count.label, "4 afloat")
+        launch.tap()
+        XCTAssertEqual(count.label, "5 afloat")
+        let stone = app.descendants(matching: .any)["riverStone0"]
+        let start = stone.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let initial = stone.value as? String
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 76, dy: -30)))
+        XCTAssertNotEqual(stone.value as? String, initial)
+        capture("Paper Boats • steering the fleet")
+        app.buttons["cinematicMode"].tap()
+        app.buttons["stopCinema"].tap()
+        XCTAssertTrue(launch.waitForExistence(timeout: 5))
+        XCTAssertEqual(count.label, "5 afloat")
+        app.buttons["boatsReset"].tap()
+        XCTAssertEqual(stone.value as? String, initial)
+        XCTAssertEqual(count.label, "4 afloat")
+    }
+
     func testFeedSchoolAndPause() {
         let app = launch("aquarium")
         let pond = app.buttons["pond"]

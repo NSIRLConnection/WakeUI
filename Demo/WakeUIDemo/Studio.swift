@@ -21,6 +21,14 @@ struct Studio: View {
     private var compact: Bool { heightClass == .compact }
 
     var body: some View {
+        if mode == .bench {
+            Bench()
+        } else {
+            interactive
+        }
+    }
+
+    private var interactive: some View {
         FluidReader { controller in
             VStack(spacing: 0) {
                 GeometryReader { bounds in

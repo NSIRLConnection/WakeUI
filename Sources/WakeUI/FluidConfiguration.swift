@@ -27,6 +27,12 @@ public struct FluidConfiguration: Equatable, Sendable {
         case right, down, left, up
     }
 
+    /// The standard policy keeps the requested rate and original grid.
+    /// Adaptive switches to reduced quality in Low Power Mode or at serious
+    /// or critical thermal pressure, and restores the request on recovery.
+    public enum Quality: Sendable { case standard, adaptive, reduced }
+
+    public var quality: Quality = .standard
     public var style: FluidStyle
     public var palette: FluidPalette
     /// Nominal speed in points per second, limited to 0...480.
@@ -55,5 +61,20 @@ public struct FluidConfiguration: Equatable, Sendable {
         self.direction = direction
         self.framesPerSecond = framesPerSecond
         self.respectsReduceMotion = respectsReduceMotion
+    }
+
+    public init(
+        palette: FluidPalette = .aurora,
+        speed: Double = 125,
+        turbulence: Double = 0.55,
+        direction: Direction = .right,
+        framesPerSecond: Int = 60,
+        respectsReduceMotion: Bool = true,
+        style: FluidStyle = .filaments,
+        quality: Quality
+    ) {
+        self.init(palette: palette, speed: speed, turbulence: turbulence, direction: direction,
+                  framesPerSecond: framesPerSecond, respectsReduceMotion: respectsReduceMotion, style: style)
+        self.quality = quality
     }
 }

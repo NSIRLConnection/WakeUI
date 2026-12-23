@@ -143,8 +143,8 @@ final class ShowcaseTests: XCTestCase {
         let record = app.buttons["recordTour"]
         XCTAssertTrue(record.waitForExistence(timeout: 6))
         record.tap()
-        app.buttons["Record 48 seconds"].tap()
-        XCTAssertTrue(app.buttons["shareArtwork"].waitForExistence(timeout: 75))
+        app.buttons["Record 54 seconds"].tap()
+        XCTAssertTrue(app.buttons["shareArtwork"].waitForExistence(timeout: 85))
         capture("Tour preview")
         app.buttons["Done"].tap()
         XCTAssertTrue(record.waitForExistence(timeout: 5))

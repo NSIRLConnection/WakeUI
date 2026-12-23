@@ -54,6 +54,7 @@ final class FlowPipelines: Sendable {
     let pigment: MTLComputePipelineState
     let particles: MTLComputePipelineState
     let drawParticles: MTLRenderPipelineState
+    let sampleVelocities: MTLComputePipelineState
 
     init() throws {
         guard let device = MTLCreateSystemDefaultDevice(),
@@ -67,6 +68,7 @@ final class FlowPipelines: Sendable {
             guard let fn = library.makeFunction(name: name) else { throw FlowError.missingShader }
             return fn
         }
+        sampleVelocities = try device.makeComputePipelineState(function: function("sampleVelocities"))
         field = try device.makeComputePipelineState(function: function("streamField"))
         relaxContours = try device.makeComputePipelineState(function: function("relaxContours"))
         applyContours = try device.makeComputePipelineState(function: function("applyContours"))
@@ -190,10 +192,12 @@ final class FluidEngine {
     /// Supply a single-sample BGRA8 target. The caller owns submission and presentation.
     func encode(into command: MTLCommandBuffer, pass: MTLRenderPassDescriptor,
                 size: CGSize, configuration: FluidConfiguration, elements: [FluidElement],
-                step: Float, input: FluidInput = .init(), backdrop: FlowBackdrop? = nil) throws -> Submission {
+                step: Float, input: FluidInput = .init(), backdrop: FlowBackdrop? = nil,
+                samples: VelocitySampler.Batch? = nil) throws -> Submission {
         let space = FlowSpace(size: size, direction: configuration.direction)
-        if textures?.grid != space.grid {
-            textures = try FlowTextures(device: pipelines.device, grid: space.grid, resizing: textures)
+        let resolution = space.grid(quality: configuration.quality)
+        if textures?.grid != resolution {
+            textures = try FlowTextures(device: pipelines.device, grid: resolution, resizing: textures)
         }
         guard var grid = textures else { throw FlowError.allocationFailed }
         let boundaries = try contours.prepare(elements: elements, pipelines: pipelines, command: command)
@@ -288,6 +292,14 @@ final class FluidEngine {
                 submission = .simulation
             }
             uniforms.settings.w = 0
+        }
+        if let samples {
+            var count = UInt32(samples.count)
+            compute.setComputePipelineState(pipelines.sampleVelocities)
+            compute.setBuffer(samples.buffer, offset: 0, index: 1)
+            compute.setBytes(&count, length: MemoryLayout<UInt32>.size, index: 2)
+            compute.dispatchThreadgroups(MTLSize(width: (samples.count + 31) / 32, height: 1, depth: 1),
+                                         threadsPerThreadgroup: MTLSize(width: 32, height: 1, depth: 1))
         }
         if let density = grid.density {
             compute.setComputePipelineState(pipelines.pigment)

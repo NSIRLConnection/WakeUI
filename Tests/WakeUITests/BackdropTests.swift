@@ -28,16 +28,15 @@ struct HostedSurface<Content: View> {
         host.layoutSubtreeIfNeeded()
     }
 
-    var surface: MTKView? {
-        func find(in view: NSView) -> MTKView? {
-            if let metalView = view as? MTKView { return metalView }
-            for child in view.subviews {
-                if let metalView = find(in: child) { return metalView }
-            }
-            return nil
+    var surfaces: [MTKView] {
+        func find(in view: NSView) -> [MTKView] {
+            if let metalView = view as? MTKView { return [metalView] }
+            return view.subviews.flatMap { find(in: $0) }
         }
         return find(in: host)
     }
+
+    var surface: MTKView? { surfaces.first }
 
     var coordinator: FluidSurface.Coordinator? { surface?.delegate as? FluidSurface.Coordinator }
 

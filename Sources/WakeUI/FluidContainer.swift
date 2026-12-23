@@ -4,23 +4,25 @@ import SwiftUI
 /// A shared fluid surface behind a centered stack of SwiftUI views.
 ///
 /// The container fills the proposed space. Give it an explicit height inside a
-/// vertical scroll view. Each modifier contributes its axis-aligned bounds to
+/// vertical scroll view. Each modifier contributes its size and orientation to
 /// the nearest container. Views smaller than one point on either axis are ignored.
 public struct FluidContainer<Content: View>: View {
     private let configuration: FluidConfiguration
     private let isPaused: Bool
     private let content: Content
+    @Environment(\.fluidFrameObserver) private var observer
     @Environment(\.fluidPicture) private var picture
     @Environment(\.fluidController) private var reader
     @Environment(\.fluidStyle) private var style
     @Environment(\.scenePhase) private var scene
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var local = FluidController()
+    @State private var field = FluidField()
 
     private var effective: FluidConfiguration {
         var result = configuration
         if let style { result.style = style }
-        return result
+        return result.resolvingQuality()
     }
 
     public init(
@@ -38,6 +40,9 @@ public struct FluidContainer<Content: View>: View {
         let paused = isPaused || scene != .active || (configuration.respectsReduceMotion && reduceMotion)
             || !configuration.speed.isFinite || configuration.speed <= 0
         ZStack { content }
+            .environment(\.fluidFrameObserver, nil)
+            .environment(\.fluidField, field)
+            .environment(\.pulseController, controller)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .backgroundPreferenceValue(FluidAnchors.self) { anchors in
                 GeometryReader { proxy in
@@ -46,11 +51,12 @@ public struct FluidContainer<Content: View>: View {
                         isPaused: paused,
                         controller: controller,
                         elements: anchors.compactMap { anchor in
-                            anchor.effect.resolve(id: anchor.id, in: proxy[anchor.bounds])
+                            anchor.effect.resolve(id: anchor.id, corners: proxy[anchor.corners])
                         },
                         size: proxy.size,
-                        picture: picture
+                        picture: picture, observer: observer
                     )
+                    .environment(\.fluidField, field)
                     .allowsHitTesting(false)
                     FluidInputLayer(controller: controller, paused: paused)
                 }
@@ -58,6 +64,8 @@ public struct FluidContainer<Content: View>: View {
             }
             // A nested container owns its anchors. Keep them out of the outer field.
             .transformPreference(FluidAnchors.self) { $0 = [] }
+            .coordinateSpace(name: field.id)
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { field.size = $0 }
     }
 }
 
@@ -74,6 +82,7 @@ public enum FluidShape: Equatable, Sendable {
 public extension View {
     /// Deflects the current around this view. Apply after sizing the control
     /// and before adding any spacing that should remain open to the flow.
+    /// Apply `rotationEffect` after this modifier to rotate the obstacle too.
     func fluidObstacle(_ shape: FluidShape = .capsule) -> some View {
         modifier(FluidRegistration(effect: .obstacle(shape)))
     }
@@ -94,9 +103,11 @@ struct FluidRegistration: ViewModifier {
     let effect: FluidEffect
 
     func body(content: Content) -> some View {
-        // Append so that stacked modifiers and registered descendants coexist.
-        content.transformAnchorPreference(key: FluidAnchors.self, value: .bounds) { [id, effect] values, bounds in
-            values.append(FluidAnchor(id: id, effect: effect, bounds: bounds))
+        // A transformed CGRect only gives the enclosing box. Three points
+        // retain the two edges even when SwiftUI rotates an ancestor.
+        let source = Anchor<[CGPoint]>.Source([.topLeading, .topTrailing, .bottomLeading])
+        content.transformAnchorPreference(key: FluidAnchors.self, value: source) { [id, effect] values, corners in
+            values.append(FluidAnchor(id: id, effect: effect, corners: corners))
         }
     }
 }
@@ -104,7 +115,7 @@ struct FluidRegistration: ViewModifier {
 private struct FluidAnchor {
     let id: UUID
     let effect: FluidEffect
-    let bounds: Anchor<CGRect>
+    let corners: Anchor<[CGPoint]>
 }
 
 private enum FluidAnchors: PreferenceKey {
@@ -120,10 +131,11 @@ struct FluidElement: Equatable, Sendable {
     enum Kind: Equatable, Sendable { case obstacle, emitter, attractor, contour(ContourField) }
 
     let id: UUID
-    let frame: CGRect
+    let frame: CGRect  // Center and lengths of the two edges before rotation.
     let kind: Kind
     let radius: CGFloat
     let strength: Double
+    var basis: SIMD4<Float> = [1, 0, 0, 1]  // Local x and y unit vectors in screen space.
 }
 
 enum FluidEffect: Equatable, Sendable {
@@ -131,6 +143,26 @@ enum FluidEffect: Equatable, Sendable {
     case emitter(Double)
     case attractor(Double)
     case contour(ContourField?)
+
+    func resolve(id: UUID, corners: [CGPoint]) -> FluidElement? {
+        guard corners.count == 3 else { return nil }
+        let origin = corners[0], right = corners[1], bottom = corners[2]
+        let dx = CGVector(dx: right.x - origin.x, dy: right.y - origin.y)
+        let dy = CGVector(dx: bottom.x - origin.x, dy: bottom.y - origin.y)
+        if dx.dy == 0, dy.dx == 0, dx.dx > 0, dy.dy > 0 {
+            return resolve(id: id, in: CGRect(origin: origin, size: CGSize(width: dx.dx, height: dy.dy)))
+        }
+        let width = hypot(dx.dx, dx.dy), height = hypot(dy.dx, dy.dy)
+        let bounds = CGRect(x: (right.x + bottom.x - width) / 2, y: (right.y + bottom.y - height) / 2,
+                            width: width, height: height)
+        guard var element = resolve(id: id, in: bounds) else { return nil }
+        let basis = SIMD4(Float(dx.dx / width), Float(dx.dy / width),
+                          Float(dy.dx / height), Float(dy.dy / height))
+        // Reject an edge-on view before the shader inverts its basis.
+        guard abs(basis.x * basis.w - basis.y * basis.z) > 0.0001 else { return nil }
+        element.basis = basis
+        return element
+    }
 
     func resolve(id: UUID, in bounds: CGRect) -> FluidElement? {
         guard bounds.size.width >= 1, bounds.size.height >= 1,

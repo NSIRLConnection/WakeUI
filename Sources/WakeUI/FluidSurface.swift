@@ -17,6 +17,8 @@ struct FluidSurface: PlatformSurface {
     let backdrop: FlowBackdrop?
 
     @Environment(\.scenePhase) private var scene
+    @Environment(\.fluidField) private var field
+    let observer: FrameObserver?
     private static let log = Logger(subsystem: "WakeUI", category: "Renderer")
 
     @MainActor
@@ -24,6 +26,11 @@ struct FluidSurface: PlatformSurface {
         var engine: FluidEngine?
         var backdrop: FlowBackdrop?
         var controller: FluidController?
+        var field: FluidField?
+        var observer: FrameObserver?
+        let sampler = VelocitySampler()
+        private var previousFrame: (time: TimeInterval, presented: Bool)?
+        private var lastReported: UInt64 = 0
         var configuration = FluidConfiguration()
         var elements: [FluidElement] = []
         var lastTime: CFTimeInterval?
@@ -39,6 +46,8 @@ struct FluidSurface: PlatformSurface {
         private var resumeWind: (start: CFTimeInterval, wind: SIMD2<Float>)?
 
         func pauseInput() {
+            sampler.invalidate()
+            previousFrame = nil
             wasPaused = true
             resumeWind = nil
         }
@@ -72,6 +81,7 @@ struct FluidSurface: PlatformSurface {
         }
 
         func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
+            sampler.invalidate()
             refresh(view)
         }
 
@@ -113,7 +123,10 @@ struct FluidSurface: PlatformSurface {
             lastTime = nil
             // Encoded work may have advanced CPU state without writing its GPU
             // resources. The next frame must start with a consistent pair.
-            if rebuild { self.engine = FluidEngine(pipelines: engine.pipelines) }
+            if rebuild {
+                sampler.invalidate()
+                self.engine = FluidEngine(pipelines: engine.pipelines)
+            }
             guard retry == nil, !suspended else { return }
             guard retries < 2 else {
                 suspended = true
@@ -145,6 +158,29 @@ struct FluidSurface: PlatformSurface {
             }
         }
 
+        private func measure(_ observer: FrameObserver, command: MTLCommandBuffer,
+                             drawable: CAMetalDrawable, size: CGSize, now: Double) {
+            let grid = FlowSpace(size: size, direction: configuration.direction).grid(quality: configuration.quality)
+            let width = drawable.texture.width, height = drawable.texture.height
+            let count = min(FlowFrame.maximumBodies, elements.count)
+            let timing = FrameTiming { [weak self, configuration, serial] time, gpu in
+                guard let self, self.observer != nil, serial > self.lastReported else { return }
+                self.lastReported = serial
+                let presented = time > 0 && time.isFinite
+                let timestamp = presented ? time : now
+                let previous = self.previousFrame
+                let duration = previous?.presented == presented ? max(0, timestamp - (previous?.time ?? timestamp)) : 0
+                self.previousFrame = (timestamp, presented)
+                observer.action(FluidFrameMetrics(
+                    style: configuration.style, timestamp: timestamp, isPresented: presented,
+                    frameDuration: duration, gpuDuration: gpu, gridWidth: grid.x, gridHeight: grid.y,
+                    drawableWidth: width, drawableHeight: height, elementCount: count,
+                    framesPerSecond: min(120, max(1, configuration.framesPerSecond))
+                ))
+            }
+            timing.observe(command, drawable: drawable)
+        }
+
         func draw(in view: MTKView) {
             guard let engine, phase != .background, retry == nil, !suspended,
                   view.bounds.width > 0, view.bounds.height > 0 else { return }
@@ -155,13 +191,17 @@ struct FluidSurface: PlatformSurface {
             }
             serial &+= 1
             let now = CACurrentMediaTime()
-            let step = view.isPaused ? 0 : Float(now - (lastTime ?? now))
+            let step = view.isPaused ? 0 : (observer?.fixedStep ?? Float(now - (lastTime ?? now)))
+            let size = view.bounds.size
+            let samples = view.isPaused || backdrop?.standalone == true ? nil
+                : sampler.prepare(device: engine.pipelines.device, field: field, controller: controller,
+                                  step: FlowFrame.elapsed(step, fps: configuration.framesPerSecond))
             lastTime = now
             do {
                 let submission = try engine.encode(
                     into: command, pass: pass, size: view.bounds.size,
                     configuration: configuration, elements: elements, step: step,
-                    input: input(at: now, paused: view.isPaused, step: step), backdrop: backdrop
+                    input: input(at: now, paused: view.isPaused, step: step), backdrop: backdrop, samples: samples
                 )
                 // A paused view won't get another draw automatically. Watch
                 // just these submissions.
@@ -176,10 +216,20 @@ struct FluidSurface: PlatformSurface {
                     }
                 } else {
                     retries = 0
+                    if let samples {
+                        command.addCompletedHandler { @Sendable [sampler] buffer in
+                            let success = buffer.status == .completed
+                            Task { @MainActor in
+                                sampler.complete(samples, success: success, size: size, now: now)
+                            }
+                        }
+                    }
+                    if let observer { measure(observer, command: command, drawable: drawable, size: size, now: now) }
                 }
                 command.present(drawable)
                 command.commit()
             } catch {
+                if let samples { sampler.complete(samples, success: false, size: size, now: now) }
                 Self.reportFailure(error)
                 retryFrame(rebuild: true)
             }
@@ -191,6 +241,18 @@ struct FluidSurface: PlatformSurface {
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
+
+    #if os(macOS)
+    static func dismantleNSView(_ view: MTKView, coordinator: Coordinator) {
+        coordinator.sampler.invalidate()
+        view.delegate = nil
+    }
+    #else
+    static func dismantleUIView(_ view: MTKView, coordinator: Coordinator) {
+        coordinator.sampler.invalidate()
+        view.delegate = nil
+    }
+    #endif
 
     private func makeSurface(_ coordinator: Coordinator) -> MTKView {
         coordinator.engine = FluidEngine(pipelines: pipelines)
@@ -213,6 +275,12 @@ struct FluidSurface: PlatformSurface {
     private func update(_ view: MTKView, _ coordinator: Coordinator) {
         guard coordinator.engine != nil else { return }
         let pause = isPaused
+        if coordinator.field !== field || coordinator.controller !== controller ||
+            coordinator.configuration.direction != configuration.direction {
+            coordinator.sampler.invalidate()
+        }
+        coordinator.field = field
+        coordinator.observer = observer
         coordinator.controller = controller
         let changed = configuration != coordinator.configuration || elements != coordinator.elements
             || coordinator.backdrop?.texture !== backdrop?.texture

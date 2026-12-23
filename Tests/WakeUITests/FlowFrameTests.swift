@@ -115,7 +115,8 @@ struct FlowFrameTests {
         #expect(MemoryLayout<FlowPulse>.stride == 32)
         #expect(MemoryLayout<FlowBody>.offset(of: \.bounds) == 0)
         #expect(MemoryLayout<FlowBody>.offset(of: \.properties) == 16)
-        #expect(MemoryLayout<FlowBody>.stride == 32)
+        #expect(MemoryLayout<FlowBody>.offset(of: \.basis) == 32)
+        #expect(MemoryLayout<FlowBody>.stride == 48)
     }
 
     @Test func gpuCountMatchesTheTruncatedBufferInRegistrationOrder() {

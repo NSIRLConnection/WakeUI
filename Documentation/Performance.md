@@ -1,4 +1,16 @@
-# WakeUI 1.0 performance
+# WakeUI performance
+
+## Run Bench in 1.1
+
+[Watch a 16-second Bench run](https://github.com/NSIRLConnection/WakeUI-Media/blob/1.1.0/Documentation/Demos/bench.mp4) from setup through results. The video speeds up setup by 1.5× and measurement by 2×. It shows a Release build in Simulator, where FPS measures submission cadence.
+
+Open **Studio → Bench** or launch the demo with `-showBench`. Select one rate or **All**, then start the run. Keep the app active and the window size fixed. Use a Release build on hardware with the debugger and Metal validation off for representative numbers.
+
+For each requested rate (30, 60 or 120 fps), Bench cycles through all six styles in forward and reverse order. Each pass warms up for 60 frames at the start and 20 after each style change. It measures 60 frames per block, giving 720 samples per rate and 2,160 for **All**. The scene uses a single WAKE contour, the Aurora palette, a downward current and a fixed 1/60-second step. Requested rates can exceed the panel’s refresh rate.
+
+The report shows median, p95 and maximum GPU duration and the measured frame rate. Bench samples Low Power Mode and thermal state at the first measured frame of each block. The results flag conditions that may affect timings. Export the per-frame data as CSV to compare runs on the same device and at matching grid sizes. A blank GPU duration means Metal did not report a valid measurement. Simulator uses submission timestamps. A submission rate does not measure display refresh. The CSV records the clock used for each sample.
+
+## WakeUI 1.0 reference measurements
 
 On a physical iPhone 11 Pro Max, all six styles sustained about 60 fps in the demo’s WAKE scene. The final run recorded 720 frames, with a maximum measured GPU time of 5.94 ms. At 60 fps, each display interval is approximately 16.67 ms. A real application also needs time for layout, compositing and other work.
 
@@ -25,7 +37,7 @@ The two builds also differ in lighting and occlusion. The device can change GPU 
 - The demo rendered WAKE with a single cached text contour, the default Aurora palette and a downward current on a 1242 × 1818 drawable. There was no active touch or motion input.
 - A temporary timing build cycled through the six styles in declaration order, then in reverse. Each pass used 60 initial warm-up frames, 20 warm-up frames after each change and 60 measured frames per block. Each build yielded 120 measured frames per style, or 720 in total. Simulation time advanced by a fixed 1/60 second per frame, independently of the measured presentation timestamps.
 - GPU time measures the full WakeUI Metal command buffer from GPU start to completion. The display rate uses the mean interval between successive drawable presentation timestamps within each block. No within-block interval exceeded 25 ms during the final run. All measured timestamps were valid. The first frame of each block has a relative presentation time of zero.
-- The timing build ran without a debugger or Metal validation attached. Separate correctness tests exercised the shaders with API validation. The release package contains no profiling hooks.
+- The timing build ran without a debugger or Metal validation attached. Separate correctness tests exercised the shaders with API validation. This historical build predates the optional 1.1 frame observer.
 - The test excludes initial shader compilation, first-time contour solving, continuous mask changes, sustained thermal load, memory pressure and battery use. It does not establish performance on other hardware or at 120 Hz.
 
 [Download all 1,440 frame samples](StyleTimings.csv).

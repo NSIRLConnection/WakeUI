@@ -14,7 +14,15 @@ struct Pulse { float4 bounds, details; };
 struct Body {
     float4 bounds;
     float4 properties;
+    float4 basis; // columns: local x and y in flow space
 };
+
+// Invert the same axes used to rotate contour displacements back to
+// flow space. A nonuniform scale after rotation can skew these axes.
+float2 bodyLocal(float2 delta, float4 basis) {
+    float determinant = basis.x * basis.w - basis.y * basis.z;
+    return (delta.x * float2(basis.w, -basis.y) + delta.y * float2(-basis.z, basis.x)) / determinant;
+}
 
 constexpr sampler linearSampler(coord::normalized, address::clamp_to_edge, filter::linear);
 
@@ -94,7 +102,13 @@ kernel void streamField(texture2d<float, access::write> field [[texture(0)]],
         float strength = b.properties.z;
         float r = max(6.0f, min(b.bounds.z, b.bounds.w));
         if (kind == 0.0f) {
-            float d = roundedBox(delta, b.bounds.zw, radius) - 1.0f;
+            float2 local = delta;
+            float extent = b.bounds.z;
+            if (b.basis.y != 0.0f || b.basis.z != 0.0f) {
+                local = bodyLocal(delta, b.basis);
+                extent = dot(abs(b.basis.xz), b.bounds.zw - radius) + radius;
+            }
+            float d = roundedBox(local, b.bounds.zw, radius) - 1.0f;
             float weight = r / (r + max(0.0f, d));
             weight *= weight;
             // Interpolate between neighboring solids. Selecting the nearest
@@ -103,7 +117,7 @@ kernel void streamField(texture2d<float, access::write> field [[texture(0)]],
             obstacleWeight += influence;
             boundarySum += influence * ambient(b.bounds.xy, t, u);
             solid = max(solid, 1.0f - smoothstep(-1.5f, 1.5f, d));
-            float downstream = max(0.0f, delta.x - b.bounds.z);
+            float downstream = max(0.0f, delta.x - extent);
             float wake = smoothstep(0.0f, 1.0f, downstream / r)
                        * exp(-downstream / (r * 5.0f) - abs(delta.y) / (r * 1.7f));
             psi += turbulence * r * 0.68f * wake * sin(downstream * 1.8f / r - t * 3.0f);
@@ -157,9 +171,8 @@ kernel void applyContours(texture2d<float, access::read> field [[texture(0)]],
     if (index.x >= field.get_width() || index.y >= field.get_height()) return;
     float2 p = (float2(index) + 0.5f) * u.viewport.xy / float2(field.get_width(), field.get_height());
     float2 delta = p - b.bounds.xy;
-    float2 axis = u.basis.xy, normal = u.basis.zw;
-    float2 local = delta.x * axis + delta.y * normal;
-    float2 extent = 2.0f * (b.bounds.z * abs(axis) + b.bounds.w * abs(normal));
+    float2 local = bodyLocal(delta, b.basis);
+    float2 extent = 2.0f * b.bounds.zw;
     float2 pixels = float2(contours.get_width(), contours.get_height());
     float2 scale = extent / (pixels - 2.0f * b.properties.x);
     float2 uv = local / (scale * pixels) + 0.5f;
@@ -175,7 +188,7 @@ kernel void applyContours(texture2d<float, access::read> field [[texture(0)]],
     }
 
     float2 offset = contour.xy * scale;
-    float2 warped = p + float2(dot(offset, axis), dot(offset, normal));
+    float2 warped = p + (offset.x * b.basis.xy + offset.y * b.basis.zw);
     float t = u.viewport.z * 0.009f;
     float base = ambient(p, t, u) - u.viewport.y * 0.5f;
     cell.x = ambient(warped, t, u) - u.viewport.y * 0.5f
@@ -462,4 +475,28 @@ fragment float4 pointShade(Motepoint point [[stage_in]], float2 coord [[point_co
     float2 d = coord - 0.5f;
     float a = (1.0f - smoothstep(0.03f,0.25f,dot(d,d))) * point.tint.a;
     return float4(point.tint.rgb, a);
+}
+
+// One thread per requested point. Read the final stream function, including
+// every contour pass, and return a vector in SwiftUI points per second.
+kernel void sampleVelocities(texture2d<float> field [[texture(0)]],
+                             constant Uniforms &u [[buffer(0)]],
+                             device float2 *samples [[buffer(1)]],
+                             constant uint &count [[buffer(2)]],
+                             uint i [[thread_position_in_grid]]) {
+    if (i >= count) return;
+    float2 p = samples[i] - 0.5f;
+    float2 uv = float2(dot(p, u.basis.xy), dot(p, u.basis.zw)) + 0.5f;
+    float2 cell = 1.0f / float2(field.get_width(), field.get_height());
+    uv = clamp(uv, 0.5f * cell, 1.0f - 0.5f * cell);
+    float2 lo = max(uv - cell, 0.5f * cell);
+    float2 hi = min(uv + cell, 1.0f - 0.5f * cell);
+    float dx = field.sample(linearSampler, float2(hi.x, uv.y), level(0)).x
+             - field.sample(linearSampler, float2(lo.x, uv.y), level(0)).x;
+    float dy = field.sample(linearSampler, float2(uv.x, hi.y), level(0)).x
+             - field.sample(linearSampler, float2(uv.x, lo.y), level(0)).x;
+    float2 gradient = float2(dx, dy) / ((hi - lo) * u.viewport.xy);
+    float solid = field.sample(linearSampler, uv, level(0)).w;
+    samples[i] = (gradient.y * u.basis.xy - gradient.x * u.basis.zw)
+               * (u.settings.x * (1.0f - saturate(solid)));
 }

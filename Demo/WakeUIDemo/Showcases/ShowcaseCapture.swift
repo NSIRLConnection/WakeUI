@@ -39,6 +39,28 @@ struct ShowcaseFile: Identifiable {
     }
 }
 
+@MainActor
+enum WakeIdleTimer {
+    // The idle timer is shared by every window, including Bench runs.
+    private static var users = 0
+    private static var previousIdleTimerDisabled = false
+
+    static func begin() {
+        if users == 0 {
+            previousIdleTimerDisabled = UIApplication.shared.isIdleTimerDisabled
+            UIApplication.shared.isIdleTimerDisabled = true
+        }
+        users += 1
+    }
+
+    static func end() {
+        users -= 1
+        if users == 0 {
+            UIApplication.shared.isIdleTimerDisabled = previousIdleTimerDisabled
+        }
+    }
+}
+
 @MainActor @Observable
 final class StageRecorder {
     @ObservationIgnored weak var view: UIView?
@@ -50,25 +72,6 @@ final class StageRecorder {
     var error: String?
     @ObservationIgnored private var capture: Task<Void, Never>?
     @ObservationIgnored private var lastFile: URL?
-
-    // The idle timer is shared by every window, even if two are recording at once.
-    private static var activeMovies = 0
-    private static var previousIdleTimerDisabled = false
-
-    private static func beginMovie() {
-        if activeMovies == 0 {
-            previousIdleTimerDisabled = UIApplication.shared.isIdleTimerDisabled
-            UIApplication.shared.isIdleTimerDisabled = true
-        }
-        activeMovies += 1
-    }
-
-    private static func endMovie() {
-        activeMovies -= 1
-        if activeMovies == 0 {
-            UIApplication.shared.isIdleTimerDisabled = previousIdleTimerDisabled
-        }
-    }
 
     enum Problem: LocalizedError {
         case missingStage, buffer, encode, rotated
@@ -94,8 +97,8 @@ final class StageRecorder {
             .appendingPathExtension(movie ? "mp4" : "png")
         capture = Task { [weak self] in
             guard let self else { return }
-            if movie { Self.beginMovie() }
-            defer { if movie { Self.endMovie() } }
+            if movie { WakeIdleTimer.begin() }
+            defer { if movie { WakeIdleTimer.end() } }
             do {
                 try await Task.sleep(for: .milliseconds(550))
                 guard let view = self.view, view.window != nil, view.bounds.width > 0, view.bounds.height > 0 else {

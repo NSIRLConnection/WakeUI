@@ -19,6 +19,36 @@ final class DailyShowcaseTests: XCTestCase {
         add(item)
     }
 
+    func testCheckoutValidatesAndRevealsReceipt() {
+        let app = launch("checkout")
+        let pay = app.buttons["checkoutPay"]
+        XCTAssertTrue(pay.waitForExistence(timeout: 8))
+        XCTAssertEqual(pay.label, "Pay $24.00")
+        pay.tap()
+        let error = app.descendants(matching: .any)["checkoutError"]
+        XCTAssertTrue(error.waitForExistence(timeout: 3))
+        app.buttons["checkoutSample"].tap()
+        XCTAssertFalse(error.exists)
+        app.switches["checkoutGift"].tap()
+        XCTAssertEqual(pay.label, "Pay $28.00")
+        capture("Checkout • sample order")
+
+        // Playing the automated purchase must not submit the interactive form.
+        app.buttons["cinematicMode"].tap()
+        let receipt = app.staticTexts["checkoutReceipt"]
+        XCTAssertTrue(receipt.waitForExistence(timeout: 5))
+        app.buttons["stopCinema"].tap()
+        XCTAssertTrue(pay.waitForExistence(timeout: 4))
+        XCTAssertEqual(pay.label, "Pay $28.00")
+        pay.tap()
+        XCTAssertTrue(receipt.waitForExistence(timeout: 5))
+        XCTAssertEqual(pay.label, "Start again")
+        capture("Checkout • receipt")
+        pay.tap()
+        XCTAssertTrue(app.textFields["checkoutCard"].waitForExistence(timeout: 3))
+        XCTAssertEqual(pay.label, "Pay $24.00")
+    }
+
     func testRecordSelectionStaysSilent() {
         let app = launch("player")
         let title = app.staticTexts["dailySong"]

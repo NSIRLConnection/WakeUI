@@ -27,8 +27,9 @@ enum Interaction: String, CaseIterable {
     case tilt = "Tilt"
     case shapes = "Shapes"
     case glass = "Glass"
+    case bench = "Bench"
 
-    static let experiments: [Self] = [.touch, .scroll, .tilt, .shapes, .glass]
+    static let experiments: [Self] = [.touch, .scroll, .tilt, .shapes, .glass, .bench]
     var isStudio: Bool { Self.experiments.contains(self) }
     var tabs: [Self] { isStudio ? Self.experiments : [.obstacle, .emitter, .attractor, .text, .symbol, .image] }
 
@@ -52,6 +53,7 @@ enum Interaction: String, CaseIterable {
         case .tilt: "gyroscope"
         case .shapes: "circle.hexagongrid"
         case .glass: "drop"
+        case .bench: "gauge.with.dots.needle.67percent"
         }
     }
 
@@ -68,6 +70,7 @@ enum Interaction: String, CaseIterable {
         case .tilt: "Tilt your device to steer the flow."
         case .shapes: "Watch the flow follow the edges."
         case .glass: "Slide to reveal or distort the image."
+        case .bench: "Measure the six styles on this device."
         }
     }
 }
@@ -192,7 +195,7 @@ struct Playground: View {
                 .labelStyle(.titleAndIcon)
                 .fixedSize()
                 .accessibilityIdentifier("openStudio")
-                .accessibilityHint("Explore touch, scroll, tilt, shapes and glass effects.")
+                .accessibilityHint("Explore touch, scroll, tilt, shapes, glass and performance.")
                 Button(action: onShowcase) {
                     ViewThatFits(in: .horizontal) {
                         Text("Showcase").font(.subheadline.weight(.semibold)).fixedSize()
@@ -209,10 +212,10 @@ struct Playground: View {
                 .layoutPriority(1)
                 .accessibilityLabel("Showcase")
                 .accessibilityIdentifier("openShowcase")
-                .accessibilityHint("Browse sixteen scenes or play the cinematic tour.")
+                .accessibilityHint("Browse eighteen scenes or play the cinematic tour.")
             }
             Spacer(minLength: 0)
-            if mode.usesContour || mode.isStudio {
+            if mode.usesContour || (mode.isStudio && mode != .bench) {
                 Button(paused ? "Play" : "Pause", systemImage: paused ? "play.fill" : "pause.fill") {
                     playbackOverride = !paused
                 }
@@ -234,8 +237,10 @@ struct Playground: View {
                 resetID = UUID()
             }
             .accessibilityIdentifier("reset")
-            Button("Flow settings", systemImage: "slider.horizontal.3") { showSettings = true }
-                .accessibilityIdentifier("settings")
+            if mode != .bench {
+                Button("Flow settings", systemImage: "slider.horizontal.3") { showSettings = true }
+                    .accessibilityIdentifier("settings")
+            }
         }
         .labelStyle(.iconOnly)
         .buttonStyle(RoundButtonStyle())

@@ -9,6 +9,10 @@ extension EnvironmentValues {
 enum Showcase: String, CaseIterable, Identifiable, Hashable {
     case aquarium, player, galaxy, weather, canvas, breathe, tunnel, gallery
     case pong, type, invisible, fitness, clock, keyboard, launcher, depths
+    case boats, checkout
+
+    static let secondsPerScene = 3
+    static var tourDuration: Int { allCases.count * secondsPerScene }
 
     var id: String { rawValue }
 
@@ -30,12 +34,14 @@ enum Showcase: String, CaseIterable, Identifiable, Hashable {
         case .galaxy: "Two-Finger Galaxy"
         case .launcher: "Glass Home"
         case .pong: "Fluid Pong"
+        case .boats: "Paper Boats"
+        case .checkout: "Checkout"
         }
     }
 
     var isExperiment: Bool {
         switch self {
-        case .invisible, .keyboard, .tunnel, .canvas, .galaxy, .launcher, .pong, .aquarium: true
+        case .invisible, .keyboard, .tunnel, .canvas, .galaxy, .launcher, .pong, .aquarium, .boats: true
         default: false
         }
     }
@@ -69,6 +75,8 @@ enum Showcase: String, CaseIterable, Identifiable, Hashable {
         case .galaxy: GalaxyScene()
         case .launcher: LauncherScene()
         case .pong: PongScene()
+        case .boats: BoatsScene()
+        case .checkout: CheckoutScene()
         }
     }
 }

@@ -27,7 +27,12 @@ struct FlowSpace: Equatable {
 
     /// Keep the compute cost independent of a device's Retina scale.
     var grid: SIMD2<Int> {
-        let scale = min(0.65, 512 / max(1, size.max()))
+        grid(quality: .standard)
+    }
+
+    func grid(quality: FluidConfiguration.Quality) -> SIMD2<Int> {
+        let reduced = quality == .reduced
+        let scale = min(reduced ? 0.42 : 0.65, (reduced ? 320 : 512) / max(1, size.max()))
         return SIMD2(max(2, Int(ceil(size.x * scale))), max(2, Int(ceil(size.y * scale))))
     }
 }
@@ -64,6 +69,7 @@ struct FlowPulse {
 struct FlowBody {
     var bounds: SIMD4<Float>      // center.xy, half extent.xy
     var properties: SIMD4<Float>  // radius (or contour border in pixels), kind, strength, transverse velocity
+    var basis: SIMD4<Float> = [1, 0, 0, 1] // Local axes expressed in flow space.
 }
 
 /// Persistent state is local to one container. A discontinuity in layout should
@@ -76,6 +82,7 @@ struct FlowFrame {
     private struct Motion {
         var baseline: Float
         var pose: CGRect
+        var basis: SIMD4<Float>
         var drift: Float
     }
     private var positions: [UUID: Motion] = [:]
@@ -113,19 +120,20 @@ struct FlowFrame {
         var bodies: [FlowBody] = []
         for element in elements.prefix(Self.maximumBodies) {
             let center = space.center(element.frame)
-            let halfSize = SIMD2(Float(element.frame.width), Float(element.frame.height)) * 0.5
+            var halfSize = SIMD2(Float(element.frame.width), Float(element.frame.height)) * 0.5
             let previous = reset ? nil : positions[element.id]
-            var motion = Motion(baseline: center.y, pose: element.frame, drift: 0)
+            var motion = Motion(baseline: center.y, pose: element.frame, basis: element.basis, drift: 0)
             if let previous {
                 if dt == 0 {
                     motion.pose = previous.pose
+                    motion.basis = previous.basis
                     motion.drift = previous.drift
                 } else if sameLayout {
                     motion.drift = min(1, max(-1, (center.y - previous.baseline) / (dt * 460)))
                 }
             }
             next[element.id] = motion
-            let drift = motion.pose == element.frame ? motion.drift : 0
+            let drift = motion.pose == element.frame && motion.basis == element.basis ? motion.drift : 0
             let kind: Float
             var radius = Float(element.radius)
             switch element.kind {
@@ -136,10 +144,17 @@ struct FlowFrame {
                 kind = 3
                 radius = Float(field.padding)
             }
-            bodies.append(FlowBody(
-                bounds: SIMD4(lowHalf: center, highHalf: space.axis.x == 0 ? SIMD2(halfSize.y, halfSize.x) : halfSize),
-                properties: [radius, kind, Float(element.strength), drift]
-            ))
+            // Axis-aligned boxes can keep the cheaper flow-space distance
+            // calculation. Contours always need their local texture axes.
+            var basis: SIMD4<Float> = [1, 0, 0, 1]
+            if kind == 3 || element.basis != basis {
+                let x = element.basis.lowHalf, y = element.basis.highHalf
+                basis = [dot(x, space.axis), dot(x, space.normal), dot(y, space.axis), dot(y, space.normal)]
+            } else if space.axis.x == 0 {
+                halfSize = SIMD2(halfSize.y, halfSize.x)
+            }
+            bodies.append(FlowBody(bounds: SIMD4(lowHalf: center, highHalf: halfSize),
+                                   properties: [radius, kind, Float(element.strength), drift], basis: basis))
         }
         lastSpace = space
         positions = next

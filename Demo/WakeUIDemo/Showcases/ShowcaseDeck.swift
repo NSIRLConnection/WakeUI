@@ -60,7 +60,7 @@ struct ShowcaseDeck: View {
                 .accessibilityAction(.escape) { exitPlayback() }
                 .task(id: tour && !paused) {
                     guard tour && !paused else { return }
-                    let interval: Double = recordingTour ? 3 : 7
+                    let interval: Double = recordingTour ? Double(Showcase.secondsPerScene) : 7
                     let start = ContinuousClock.now
                     var index = 0
                     while !Task.isCancelled {
@@ -104,7 +104,7 @@ struct ShowcaseDeck: View {
         recordingTour = recording
         tour = true
         if recording {
-            recorder.start(seconds: Showcase.allCases.count * 3, name: "Tour") {
+            recorder.start(seconds: Showcase.tourDuration, name: "Tour") {
                 tour = false
                 recordingTour = false
                 selection = nil
@@ -230,10 +230,10 @@ private struct ShowcaseBrowser: View {
         }
         .buttonStyle(.plain)
         .alert("Record the tour?", isPresented: $confirmRecording) {
-            Button("Record 48 seconds", action: record)
+            Button("Record \(Showcase.tourDuration) seconds", action: record)
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Capture all 16 sample scenes as a silent movie. Tap anywhere to cancel, or wait for the preview to save or share.")
+            Text("Capture all \(Showcase.allCases.count) sample scenes as a silent movie. Tap anywhere to cancel, or wait for the preview to save or share.")
         }
     }
 

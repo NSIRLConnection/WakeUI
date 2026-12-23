@@ -105,6 +105,7 @@ struct FluidLayer: View {
     let elements: [FluidElement]
     let size: CGSize
     let picture: FluidPicture?
+    var observer: FrameObserver? = nil
     @Environment(\.self) private var environment
     var cache: PipelineCache = .shared
     @State private var loaded: (request: Request, texture: MTLTexture)?
@@ -149,7 +150,7 @@ struct FluidLayer: View {
                 picture.image
             } else if let pipelines {
                 FluidSurface(pipelines: pipelines, configuration: configuration, isPaused: isPaused,
-                             controller: controller, elements: elements, backdrop: backdrop)
+                             controller: controller, elements: elements, backdrop: backdrop, observer: observer)
             } else {
                 Color.clear
             }
@@ -211,6 +212,13 @@ struct FluidLayer: View {
         texture.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0,
                         withBytes: bytes, bytesPerRow: width * 4)
         return texture
+    }
+}
+
+public extension AnyTransition {
+    /// Ripple across inserted or removed content. Reduce Motion uses a fade.
+    static var fluidReveal: AnyTransition {
+        .modifier(active: RevealModifier(progress: 0), identity: RevealModifier(progress: 1))
     }
 }
 

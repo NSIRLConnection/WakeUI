@@ -69,6 +69,7 @@ public final class FluidController {
     static let limit = 16
     nonisolated static let duration: TimeInterval = 0.55
 
+    var queries: [VelocityQuery] = []
     private var events: [(start: TimeInterval, pulse: FluidInput.Pulse)] = []
     private var scroll = SIMD2<Float>.zero
     private var tilt = SIMD2<Float>.zero

@@ -1,18 +1,25 @@
-# WakeUI 1.0.1
+# WakeUI 1.1.0
 
 WakeUI draws a Metal current behind SwiftUI controls on iOS and macOS. Drag a button to split the current, stir the flow with your fingers, or watch particles follow the contours of a moving shape.
 
-[Install](#add-wakeui-to-an-app) · [Watch the 48-second showcase](https://github.com/NSIRLConnection/WakeUI-Media/blob/1.0.1/Documentation/Showcase.mp4) · [Studio demo](https://github.com/NSIRLConnection/WakeUI-Media/blob/1.0.1/Documentation/Studio.mp4) · [Release notes](CHANGELOG.md) · [iPhone measurements](Documentation/Performance.md) · [MIT license](LICENSE) · [Branding](BRANDING.md)
+[Install](#add-wakeui-to-an-app) · [Watch the 54-second showcase](https://github.com/NSIRLConnection/WakeUI-Media/blob/1.1.0/Documentation/Showcase.mp4) · [Studio demo](https://github.com/NSIRLConnection/WakeUI-Media/blob/1.1.0/Documentation/Studio.mp4) · [Release notes](CHANGELOG.md) · [iPhone measurements](Documentation/Performance.md) · [MIT license](LICENSE) · [Branding](BRANDING.md)
 
-<img src="Documentation/Studio/Image.png" width="200" alt="Ink flowing around a koi cutout"> <img src="Documentation/Studio/Smoke.png" width="200" alt="Smoke around a moving six-petal bloom"> <img src="Documentation/Studio/Symbol.png" width="200" alt="Silk curving around an airplane SF Symbol"> <img src="Documentation/Studio/Scroll.png" width="200" alt="A scrollable depth scale with topographic currents">
+<a href="https://github.com/NSIRLConnection/WakeUI-Media/blob/1.1.0/Documentation/Demos/aquarium.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="Documentation/Showcase/Aquarium.jpg"><img src="Documentation/Demos/aquarium.gif" width="184" alt="Koi swimming through a turquoise current"></picture></a>
+<a href="https://github.com/NSIRLConnection/WakeUI-Media/blob/1.1.0/Documentation/Demos/player.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="Documentation/Showcase/NowPlaying.jpg"><img src="Documentation/Demos/player.gif" width="184" alt="Silk changing color around a moving album cover"></picture></a>
+<a href="https://github.com/NSIRLConnection/WakeUI-Media/blob/1.1.0/Documentation/Demos/boats.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="Documentation/Showcase/PaperBoats.jpg"><img src="Documentation/Demos/boats.gif" width="184" alt="Folded boats drifting through three stones"></picture></a>
+<a href="https://github.com/NSIRLConnection/WakeUI-Media/blob/1.1.0/Documentation/Demos/tunnel.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="Documentation/Showcase/WindTunnel.jpg"><img src="Documentation/Demos/tunnel.gif" width="184" alt="Currents bending around a wing and a car"></picture></a>
+
+Select a preview to open its MP4, or [browse all 18 videos](Documentation/Showcase.md#pick-a-scene).
 
 ## Try the demo
 
+The demo app targets iPhone and iPad. On a Mac, run it in Simulator. The Swift package also supports native macOS apps.
+
 Clone the repository, open [Demo/WakeUIDemo.xcodeproj](Demo/WakeUIDemo.xcodeproj), choose the **WakeUIDemo** scheme and an iPhone or iPad simulator, then press **⌘R**. The app links the local package. To run on a physical device, set `DEVELOPMENT_TEAM` and a unique `PRODUCT_BUNDLE_IDENTIFIER` in `Demo/Signing.local.xcconfig`. Git ignores this file.
 
-Tap **Showcase** to try [16 interactive scenes](Documentation/Showcase.md). Feed the koi, draw a wing in Wind Tunnel or play Fluid Pong with a friend. Tap **Cinematic Mode** for a continuous tour, the record button for a 48-second movie, or the share button in a scene to export a wallpaper or a 12-second clip.
+Tap **Showcase** to try [18 interactive scenes](Documentation/Showcase.md). Feed the koi, draw a wing in Wind Tunnel or play Fluid Pong with a friend. Tap **Cinematic Mode** for a continuous tour, the record button for a 54-second movie, or the share button in a scene to export a wallpaper or a 12-second clip.
 
-<img src="Documentation/Showcase/Aquarium.jpg" width="200" alt="Koi and their wakes"> <img src="Documentation/Showcase/NowPlaying.jpg" width="200" alt="Beat-driven flow around album art"> <img src="Documentation/Showcase/WindTunnel.jpg" width="200" alt="Wind tunnel comparison"> <img src="Documentation/Showcase/GlassHome.jpg" width="200" alt="Glass tiles in a moving current">
+**New in 1.1** · [Paper Boats](https://github.com/NSIRLConnection/WakeUI-Media/blob/1.1.0/Documentation/Demos/boats.mp4) follows the local current. [Checkout](https://github.com/NSIRLConnection/WakeUI-Media/blob/1.1.0/Documentation/Demos/checkout.mp4) uses the current for feedback in a sample payment form. [Bench](https://github.com/NSIRLConnection/WakeUI-Media/blob/1.1.0/Documentation/Demos/bench.mp4) shows a complete benchmark run at up to 2× speed.
 
 ### Playground and Studio
 
@@ -25,7 +32,11 @@ Tap **Showcase** to try [16 interactive scenes](Documentation/Showcase.md). Feed
 - Open **Flow settings** to change the palette, style, direction, speed or turbulence. The playground also has an optional Touch setting.
 - Tap the circular arrow to restore the initial settings and clear the field.
 
-Tap **Studio** for five more experiments. Tap the close button to return to the playground.
+Tap **Studio** for six experiments. Tap the close button to return to the playground.
+
+<a href="https://github.com/NSIRLConnection/WakeUI-Media/blob/1.1.0/Documentation/Studio.mp4"><img src="Documentation/Studio/Image.png" width="200" alt="Ink flowing around a koi cutout"> <img src="Documentation/Studio/Smoke.png" width="200" alt="Smoke around a moving six-petal bloom"> <img src="Documentation/Studio/Symbol.png" width="200" alt="Silk curving around an airplane SF Symbol"> <img src="Documentation/Studio/Scroll.png" width="200" alt="A scrollable depth scale with topographic currents"></a>
+
+[Watch the Studio demo](https://github.com/NSIRLConnection/WakeUI-Media/blob/1.1.0/Documentation/Studio.mp4) · [Watch Bench](https://github.com/NSIRLConnection/WakeUI-Media/blob/1.1.0/Documentation/Demos/bench.mp4) · [Read the measurement protocol](Documentation/Performance.md)
 
 | Experiment | Try it | Launch argument |
 | --- | --- | --- |
@@ -34,6 +45,7 @@ Tap **Studio** for five more experiments. Tap the close button to return to the 
 | Tilt | Enable device tilt on an iPhone or tap Gust in Simulator. | `-showTilt` |
 | Shapes | Switch between a breathing bloom and an orbiting group of stars. Freeze either silhouette independently. | `-showShapes` |
 | Glass | Move the Reveal and Refraction sliders. Select Flow and drag the ring. The photo chosen in Image is available here. | `-showGlass` or `-showGlass -backdrop` |
+| Bench | Time all six styles at a requested 30, 60 or 120 fps and export the results as CSV. | `-showBench` |
 
 Combine any launch argument with `-style ink`, `-style particles` or another style name. For a quick tour, try `-showShapes -style smoke` first.
 
@@ -46,7 +58,7 @@ In Xcode, choose **File → Add Package Dependencies**, enter `https://github.co
 For Swift Package Manager, add this entry to your package dependencies and add `"WakeUI"` to the target's dependencies.
 
 ```swift
-.package(url: "https://github.com/NSIRLConnection/WakeUI.git", from: "1.0.0")
+.package(url: "https://github.com/NSIRLConnection/WakeUI.git", from: "1.1.0")
 ```
 
 To work with a local checkout, use `.package(path: "../WakeUI")` instead.
@@ -103,6 +115,62 @@ FluidReader { proxy in
 Apply input modifiers to the container or an enclosing view. Input is opt-in, with strength from 0 to 4. Use `.none` to turn off touch. iOS tracks simultaneous touches and macOS uses the primary mouse button. Up to 16 recent impulses are retained, separately from obstacle registrations. Scroll interaction responds to user gestures, including drags in an enclosed ScrollView. Changing the scroll position in code does not generate an impulse.
 
 For iOS tilt, include a description in your app’s `NSMotionUsageDescription` Info.plist key and offer a way to turn steering off. The sensor stops when there are no active subscribers. The simulator and macOS do not supply tilt input.
+
+## Let a view ride the current
+
+In 1.1, place a drifter inside a `FluidContainer`. Give the view its size before applying `.fluidDrift`. The bound `UnitPoint` is its center in the container, from (0, 0) at the top left to (1, 1) at the bottom right.
+
+```swift
+struct River: View {
+    @State private var boat = UnitPoint(x: 0.25, y: 0.35)
+
+    var body: some View {
+        FluidContainer(configuration: .init(quality: .adaptive)) {
+            Capsule()
+                .fill(.indigo)
+                .frame(width: 116, height: 40)
+                .fluidObstacle()
+                .rotationEffect(.degrees(-25))
+
+            Image(systemName: "sailboat.fill")
+                .font(.largeTitle)
+                .fluidDrift(position: $boat, drag: 0.8, edges: .wrap)
+        }
+        .fluidInteraction(.stir)
+        .frame(height: 320)
+        .clipped()
+    }
+}
+```
+
+The first 32 drifters in a container sample the Metal field independently of its obstacle budget. The center can wrap to the opposite edge or stop at the edge with `.clamp`. Higher drag (0...1) follows changes in velocity more closely. Set the binding to reposition a drifter. Positions update locally on each sample and write back at roughly 30 Hz or less. Pausing stops drift. The position stays relative to the container through padding and offsets. A rotated or scaled parent can make the position approximate. Apply these transforms to the artwork before `.fluidDrift`.
+
+These are passive points. A hull can overlap an obstacle and has no mass or collision response. Keep drifters separate from the obstacles that redirect them. No sampling pass runs when there are no drifters or pending velocity requests.
+
+For custom behavior, use `let velocity = await proxy.velocity(at: .center)` inside a task with a `FluidReader` controller. The result is a `CGVector?` in points per second, with positive y down. The next active container sharing that controller answers. Use a separate reader for each field you want to query independently. Requests outside the unit square or over the 32-request queue limit return `nil`, as do cancelled or failed reads and queries left unanswered for two seconds.
+
+## Respond to SwiftUI state
+
+```swift
+struct Confirmation: View {
+    @State private var sent = false
+
+    var body: some View {
+        FluidContainer {
+            VStack {
+                Button(sent ? "Reset" : "Send") { withAnimation { sent.toggle() } }
+                    .fluidPulse(.vortex, trigger: sent, strength: 2, radius: 64)
+                if sent {
+                    Text("Sent").transition(.fluidReveal)
+                }
+            }
+        }
+        .frame(height: 220)
+    }
+}
+```
+
+`.fluidPulse` fires on a change to its Equatable trigger. The initial value is silent. Apply it to a child to send a pulse from that view’s center, or to the container itself for a centered pulse. The reveal transition follows the layout direction and fades under Reduce Motion.
 
 ## Choose a style
 
@@ -199,7 +267,7 @@ FluidContainer(configuration: .init(direction: .down)) {
 
 Call `.fluidTextObstacle()` on a SwiftUI `Text` after styling the letters and before modifiers that return a general view, such as `.frame`, `.padding`, or `.position`. A word uses one registration regardless of its length. Larger type and positive tracking make narrow passages easier to see.
 
-WakeUI rasterizes the laid-out text with `ImageRenderer` and gives each connected ink region its own boundary. Touching letters and ligatures may share one boundary, and detached accents can have their own. The mask is capped at 1,024 pixels on the longer axis. Fine strokes or gaps smaller than a simulation cell can disappear. The effect is designed for ordinary static or editable text. Live timer strings and transformations such as rotation are not tracked pixel by pixel.
+WakeUI rasterizes the laid-out text with `ImageRenderer` and gives each connected ink region its own boundary. Touching letters and ligatures may share one boundary, and detached accents can have their own. The mask is capped at 1,024 pixels on the longer axis. Fine strokes or gaps smaller than a simulation cell can disappear. The effect is designed for ordinary static or editable text. Use a live contour for silhouettes that change continuously. Rotating a registered text view reuses its mask.
 
 ## Follow an SF Symbol or a transparent image
 
@@ -229,7 +297,7 @@ Call `.fluidImageObstacle()` on a SwiftUI `Image` after image-specific styling s
 
 Pixels with rendered alpha at or above `alphaThreshold` (default 0.5, range 0...1) form the obstacle. Lower it to include translucent edges or raise it to ignore soft shadows. Fully transparent pixels always remain open. An opaque background creates a rectangular obstacle, even if it looks white or black. The demo picker checks for both solid and transparent regions.
 
-The mask captures a static image at its laid-out size. Later view effects such as clipping, rotation and animated symbol effects are outside the mask. Fine details are limited by the same mask and simulation resolutions as text.
+The mask captures a static image at its laid-out size. Later clipping and animated symbol effects do not change the cached alpha mask. Fine details are limited by the same mask and simulation resolutions as text.
 
 ## Layout and controls
 
@@ -246,11 +314,21 @@ The container fills its proposal and centers the supplied content in a ZStack. G
 | `.fluidEmitter(strength: 1.5)` | Injects bright ink and motion at the center. Ink keeps traveling when the view moves. |
 | `.fluidAttractor(strength: 1.5)` | Concentrates nearby streamlines around the center. |
 
-Emitter and attractor strength defaults to 1 and is limited to 0...4. Zero disables the effect. Each container uses the first 32 active registrations in its own coordinate space. Shapes follow axis-aligned bounds, including for rotated views. Nested containers own their registrations.
+Emitter and attractor strength defaults to 1 and is limited to 0...4. Zero disables the effect. Each container uses the first 32 active registrations in its own coordinate space. Nested containers own their registrations.
+
+Apply `.rotationEffect` **after** registering a shape, text, symbol or image, or rotate an enclosing view. Three corner anchors preserve the local axes, so the silhouette and the direction it deflects the current rotate together. A 3D perspective transform or rotation baked into the view before registration is outside this model.
 
 `FluidConfiguration` accepts a palette (`.aurora`, `.tide`, `.ember`, or four custom sRGB stops), speed in points per second, turbulence from 0 to 1, direction (`.right`, `.down`, `.left`, `.up`), and a preferred frame rate. The default is 60 fps. Use 30 for a less demanding background. WakeUI allows for uneven frame intervals and splits longer frames into simulation steps of at most 50 ms. Each step uses the touch events active at that time. Long stalls have a catch-up limit, and each frame draws once.
 
 Setting `isPaused` or zero speed suspends continuous draws. Paused redraws keep the last steering, touch sample and moving-obstacle glow. Steering blends back to live input over 0.3 seconds on resume. You can move an obstacle over ink and uncover it again without erasing the trail. The container pauses when its scene is inactive and respects Reduce Motion by default. The demo allows explicit playback when Reduce Motion is enabled.
+
+### Quality and measurement
+
+The default `quality: .standard` keeps the requested frame rate and uses up to 512 cells along the grid’s longest edge. Use `.reduced` for a coarser grid capped at 320 cells and at most 30 fps. `.adaptive` selects that lower cost in Low Power Mode or at serious or critical thermal pressure, then restores the original settings. The display may limit the actual rate further.
+
+Attach `.onFluidFrame { frame in … }` to a container to receive `FluidFrameMetrics` on the main actor while it runs. Each container consumes its own observer. Nested containers can install independent observers, and standalone image refractions do not contribute frames. The callback reports the style, grid and drawable dimensions, registration count, target cadence, timestamp and interval in seconds, and GPU duration when available. `isPresented` distinguishes drawable timestamps from submission times. Keep the callback lightweight. Updating unrelated SwiftUI state every frame can distort a measurement.
+
+For repeatable runs, `.onFluidFrame(simulationStep: 1.0 / 60) { … }` fixes the simulation step independently of presentation cadence. See [Bench and the measurement protocol](Documentation/Performance.md).
 
 ## Rendering model
 
@@ -260,7 +338,7 @@ Text and images share a displacement field cached in each view’s local coordin
 
 Two-dimensional compute passes use complete 16×16 threadgroups. Particle updates use groups of 128 threads. Each kernel skips out-of-range threads. While contours are present, WakeUI alternates between two stream textures to support GPUs that cannot read and write the same RGBA16Float texture in one pass.
 
-This is a stylized flow effect for interfaces. Obstacles are geometric approximations. There is no free liquid surface, pressure solver or rigid-body feedback into SwiftUI. The shader source ships with the package. On first use, containers share one background compilation. If Metal initialization fails, controls stay usable. WakeUI retries twice and logs persistent failures. A later successful load also restores waiting surfaces. If a paused redraw fails, WakeUI reuses the existing ink and particles. Failed encoding or a failed GPU update to simulation state can still require a reset.
+This is a stylized flow effect for interfaces. Obstacles are geometric approximations. Drift reads local velocity. There is no free liquid surface, pressure solver or rigid-body simulation. The shader source ships with the package. On first use, containers share one background compilation. If Metal initialization fails, controls stay usable. WakeUI retries twice and logs persistent failures. A later successful load also restores waiting surfaces. If a paused redraw fails, WakeUI reuses the existing ink and particles. Failed encoding or a failed GPU update to simulation state can still require a reset.
 
 ## Tests
 

@@ -36,13 +36,13 @@ struct MetalTests {
         pipelines = try await PipelineCache.shared.load()
     }
 
-    private func makeEngine() -> FluidEngine { FluidEngine(pipelines: pipelines) }
+    func makeEngine() -> FluidEngine { FluidEngine(pipelines: pipelines) }
 
-    private func draw(_ engine: FluidEngine, _ elements: [FluidElement],
-                      step: Float = 0, direction: FluidConfiguration.Direction = .right,
-                      style: FluidStyle = .filaments, input: FluidInput = .init(),
-                      backdrop: FlowBackdrop? = nil, width: Int? = nil, fps: Int = 60,
-                      speed: Double = 125, report: ((FluidEngine.Submission) -> Void)? = nil) throws -> [UInt32] {
+    func draw(_ engine: FluidEngine, _ elements: [FluidElement],
+              step: Float = 0, direction: FluidConfiguration.Direction = .right,
+              style: FluidStyle = .filaments, input: FluidInput = .init(),
+              backdrop: FlowBackdrop? = nil, width: Int? = nil, fps: Int = 60,
+              speed: Double = 125, report: ((FluidEngine.Submission) -> Void)? = nil) throws -> [UInt32] {
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: .bgra8Unorm, width: size, height: size, mipmapped: false
         )

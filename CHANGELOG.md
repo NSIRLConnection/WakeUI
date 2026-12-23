@@ -1,3 +1,11 @@
+# WakeUI 1.1.0
+
+- Added `.fluidDrift` for SwiftUI views that ride the current and `await controller.velocity(at:)` for sampling the field.
+- Added trigger-driven `.fluidPulse` and `.transition(.fluidReveal)`.
+- Added optional adaptive quality, reduced quality and a frame timing callback. Existing configurations keep standard quality.
+- Fixed 2D rotation of geometric obstacles, text and image contours. Apply the rotation after registration.
+- Added Paper Boats and Checkout to the demo and extended the tour to 54 seconds. Studio’s Bench measures all six styles and exports CSV.
+
 # WakeUI 1.0.1
 
 - Preserved steering and moving-obstacle glow while paused, including at zero speed. Smoothed steering on resume and kept stir taps through small follow-up movements.
