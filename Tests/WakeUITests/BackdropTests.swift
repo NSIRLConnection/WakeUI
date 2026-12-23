@@ -72,6 +72,9 @@ struct BackdropTests {
             .fluidReveal(progress: progress)
             .frame(width: 360, height: 160)
             .environment(\.displayScale, 1)
+            // Reduce Motion deliberately replaces standalone refraction with
+            // a static image. Exercise the Metal surface on every test host.
+            .environment(\._accessibilityReduceMotion, false)
         }
     }
 
