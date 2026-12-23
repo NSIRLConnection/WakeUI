@@ -108,7 +108,9 @@ final class DriftNode {
               size.width > 0, size.height > 0 else { return }
         let coupling = drag.isFinite ? min(1, max(0, drag)) : 0.8
         let target = SIMD2<Double>(sample) * min(1, 540 / max(1, Double(length(sample))))
-        velocity += (target - velocity) * (1 - exp(-(3 + 57 * coupling) * step))
+        let responseRate: Double = 3 + 57 * coupling
+        let blend: Double = 1 - exp(-responseRate * step)
+        velocity += (target - velocity) * blend
         func resolve(_ x: Double) -> Double {
             switch edges {
             case .wrap: x - floor(x)
