@@ -44,6 +44,59 @@ final class PlayShowcaseTests: XCTestCase {
         XCTAssertEqual(count.label, "4 afloat")
     }
 
+    func testPinkBoatClearsDraggedStoneAndResumesDrifting() throws {
+        let app = launch("boats")
+        app.buttons["scenePlayback"].tap()
+        app.buttons["boatsReset"].tap()
+
+        // The reset fleet has one pink hull. Measure its visible area so this
+        // checks the rendered boat, even if the binding itself hasn't moved.
+        func pinkHull() throws -> (center: CGPoint, area: Int) {
+            let shot = try XCTUnwrap(app.screenshot().image.cgImage)
+            let width = Int(app.frame.width), height = Int(app.frame.height)
+            let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height,
+                bitsPerComponent: 8, bytesPerRow: 4 * width, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue))
+            context.draw(shot, in: CGRect(x: 0, y: 0, width: width, height: height))
+            let pixels = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+            var x = 0, y = 0, area = 0
+            for i in 0..<(width * height) {
+                let r = Int(pixels[i * 4]), g = Int(pixels[i * 4 + 1]), b = Int(pixels[i * 4 + 2])
+                if r > 140 && r > b + 50 && b > g + 12 {
+                    x += i % width
+                    y += i / width
+                    area += 1
+                }
+            }
+            return (CGPoint(x: x / max(1, area), y: y / max(1, area)), area)
+        }
+
+        let before = try pinkHull()
+        XCTAssertGreaterThan(before.area, 100)
+        let stone = app.descendants(matching: .any)["riverStone1"]
+        let center = stone.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let target = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: before.center.x, dy: before.center.y))
+        center.press(forDuration: 0.1, thenDragTo: target)
+        let rock = stone.frame
+        XCTAssertLessThan(hypot(rock.midX - before.center.x, rock.midY - before.center.y), rock.width / 4)
+        let after = try pinkHull()
+        XCTAssertGreaterThan(after.area, before.area * 9 / 10)
+        XCTAssertGreaterThan(hypot(rock.midX - after.center.x, rock.midY - after.center.y), rock.width * 0.75)
+        capture("Paper Boats • hull clear of stone")
+
+        // A visual offset alone can hide the bug while the drift sample remains
+        // stuck in the stone's zero-velocity core. Check that it sails away.
+        app.buttons["scenePlayback"].tap()
+        let deadline = ContinuousClock.now + .seconds(4)
+        while .now < deadline {
+            let moved = try pinkHull()
+            let travel = hypot(moved.center.x - after.center.x, moved.center.y - after.center.y)
+            if moved.area > 100 && travel > rock.width / 3 { return }
+        }
+        XCTFail("The pink boat did not resume drifting after the stone moved over it.")
+    }
+
     func testFeedSchoolAndPause() {
         let app = launch("aquarium")
         let pond = app.buttons["pond"]

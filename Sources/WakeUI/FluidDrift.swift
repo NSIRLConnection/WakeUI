@@ -5,6 +5,13 @@ import simd
 /// Behavior of a drifting view's center at the edge of its container.
 public enum FluidDriftEdges: Sendable {
     case wrap, clamp
+
+    func resolve(_ x: Double) -> Double {
+        switch self {
+        case .wrap: x - floor(x)
+        case .clamp: min(1, max(0, x))
+        }
+    }
 }
 
 public extension View {
@@ -14,7 +21,18 @@ public extension View {
     /// Up to 32 views drift independently of the obstacle budget.
     func fluidDrift(position: Binding<UnitPoint>, drag: Double = 0.8,
                     edges: FluidDriftEdges = .wrap) -> some View {
-        modifier(DriftingView(position: position, drag: drag, edges: edges))
+        modifier(DriftingView(position: position, drag: drag, edges: edges, clearance: nil))
+    }
+
+    /// Carry a view along the current and around geometric obstacles. Clearance
+    /// is the smallest distance, in points, from this view's center to the edge
+    /// of an obstacle. Half the view's longest side keeps the whole view clear.
+    /// A gap too narrow for the clearance holds the view until something moves.
+    /// Text, image, shape and contour obstacles redirect the current as usual
+    /// but aren't avoided.
+    func fluidDrift(position: Binding<UnitPoint>, drag: Double = 0.8,
+                    edges: FluidDriftEdges = .wrap, clearance: CGFloat) -> some View {
+        modifier(DriftingView(position: position, drag: drag, edges: edges, clearance: clearance))
     }
 }
 
@@ -22,6 +40,7 @@ private struct DriftingView: ViewModifier {
     @Binding var position: UnitPoint
     let drag: Double
     let edges: FluidDriftEdges
+    let clearance: CGFloat?
     @Environment(\.fluidField) private var field
     @State private var node = DriftNode()
 
@@ -32,20 +51,36 @@ private struct DriftingView: ViewModifier {
             // or an offset group. Rendering and sampling share one unit point.
             let bounds = field.flatMap { proxy.bounds(of: .named($0.id)) }
                 ?? CGRect(origin: .zero, size: proxy.size)
-            content.position(x: bounds.minX + center.x * bounds.width,
-                             y: bounds.minY + center.y * bounds.height)
+            content
+                .transformPreference(FluidAnchors.self) { [id = node.id] anchors in
+                    for i in anchors.indices { anchors[i].drifter = id }
+                }
+                .position(x: bounds.minX + center.x * bounds.width,
+                          y: bounds.minY + center.y * bounds.height)
         }
-        .onAppear { node.attach(to: field, at: position, drag: drag, edges: edges) }
-        .onChange(of: field?.id) { node.attach(to: field, at: position, drag: drag, edges: edges) }
+        .onAppear { attach() }
+        .onChange(of: field?.id) { attach() }
         .onChange(of: drag) { node.drag = drag }
         .onChange(of: edges) { node.edges = edges }
+        .onChange(of: clearance) {
+            node.clearance = clearance
+            node.avoidObstacles()
+        }
         .onChange(of: position) {
-            if position != node.published { node.move(to: position) }
+            guard position != node.published else { return }
+            node.move(to: position)
+            // The same blocked point can be set twice. Its correction would
+            // match the last published value and go unnoticed below.
+            if let next = node.published { position = next }
         }
         .onChange(of: node.published) {
             if let next = node.published, position != next { position = next }
         }
         .onDisappear { node.detach() }
+    }
+
+    private func attach() {
+        node.attach(to: field, at: position, drag: drag, edges: edges, clearance: clearance)
     }
 }
 
@@ -54,6 +89,9 @@ final class FluidField {
     nonisolated let id = UUID()
     var size: CGSize = .zero
     private(set) var nodes: [DriftNode] = []
+    var obstacles = DriftObstacles() {
+        didSet { for node in nodes { node.avoidObstacles() } }
+    }
 
     func unitPoint(_ center: CGPoint?) -> UnitPoint {
         guard let center, size.width > 0, size.height > 0 else { return .center }
@@ -66,11 +104,14 @@ final class FluidField {
 
 @Observable @MainActor
 final class DriftNode {
+    nonisolated let id = UUID()
     private(set) var position: UnitPoint?
     private(set) var published: UnitPoint?
     @ObservationIgnored weak var field: FluidField?
     @ObservationIgnored var drag = 0.8
     @ObservationIgnored var edges = FluidDriftEdges.wrap
+    @ObservationIgnored var clearance: CGFloat?
+    @ObservationIgnored private var course: DriftCourse?
     @ObservationIgnored private(set) var revision: UInt64 = 0
     @ObservationIgnored private var velocity = SIMD2<Double>.zero
     @ObservationIgnored private var lastWrite = -Double.infinity
@@ -80,11 +121,13 @@ final class DriftNode {
         return UnitPoint(x: min(1, max(0, point.x)), y: min(1, max(0, point.y)))
     }
 
-    func attach(to field: FluidField?, at point: UnitPoint, drag: Double, edges: FluidDriftEdges) {
+    func attach(to field: FluidField?, at point: UnitPoint, drag: Double, edges: FluidDriftEdges,
+                clearance: CGFloat? = nil) {
         detach()
         self.field = field
         self.drag = drag
         self.edges = edges
+        self.clearance = clearance
         move(to: point)
         field?.add(self)
     }
@@ -101,6 +144,20 @@ final class DriftNode {
         position = Self.sanitized(point)
         published = nil
         lastWrite = -Double.infinity
+        avoidObstacles()
+    }
+
+    /// Apply a new clearance, layout or position at once, even while paused.
+    /// This isn't an external move. Velocity and samples in flight stay valid.
+    func avoidObstacles() {
+        course = clearance.flatMap { field?.obstacles.course(clearance: $0, excluding: id) }
+        guard let course, let position else { return }
+        let point = SIMD2(Double(position.x), Double(position.y)) * course.size
+        let clear = course.place(point)
+        guard clear != point else { return }
+        let next = clear / course.size
+        self.position = UnitPoint(x: next.x, y: next.y)
+        published = self.position
     }
 
     func advance(_ sample: SIMD2<Float>, size: CGSize, step: Double, now: Double) {
@@ -111,14 +168,15 @@ final class DriftNode {
         let responseRate: Double = 3 + 57 * coupling
         let blend: Double = 1 - exp(-responseRate * step)
         velocity += (target - velocity) * blend
-        func resolve(_ x: Double) -> Double {
-            switch edges {
-            case .wrap: x - floor(x)
-            case .clamp: min(1, max(0, x))
-            }
+        let next: UnitPoint
+        if let course {
+            let start = SIMD2(Double(position.x), Double(position.y)) * course.size
+            let end = course.advance(from: start, by: velocity * step, edges: edges) / course.size
+            next = UnitPoint(x: end.x, y: end.y)
+        } else {
+            next = UnitPoint(x: edges.resolve(position.x + velocity.x * step / size.width),
+                             y: edges.resolve(position.y + velocity.y * step / size.height))
         }
-        let next = UnitPoint(x: resolve(position.x + velocity.x * step / size.width),
-                             y: resolve(position.y + velocity.y * step / size.height))
         self.position = next
         // Animate locally every frame, publishing less often to the parent.
         if now - lastWrite >= 1.0 / 30 - 0.0005 {

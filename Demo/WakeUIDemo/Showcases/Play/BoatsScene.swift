@@ -1,8 +1,8 @@
 import SwiftUI
 import WakeUI
 
-/// Move the stones, then let WakeUI carry the boats. The scene reads positions
-/// only to bank the folded hulls and count crossings between the two buoys.
+/// Move the stones, then let WakeUI carry the boats around them. The scene reads
+/// positions only to bank the folded hulls and count crossings between the buoys.
 struct BoatsScene: View {
     @Environment(\.showcaseCinematic) private var cinematic
     @Environment(\.showcaseExporting) private var exporting
@@ -39,7 +39,7 @@ struct BoatsScene: View {
                     .allowsHitTesting(false).accessibilityHidden(true)
 
                 ForEach(sailing.boats) { boat in
-                    DriftingBoat(boat: boat, length: side, fleet: sailing)
+                    DriftingBoat(boat: boat, length: side, river: size, fleet: sailing)
                         .allowsHitTesting(false).accessibilityHidden(true)
                 }
                 ForEach(stones.indices, id: \.self) { i in
@@ -142,6 +142,7 @@ private final class Boat: Identifiable {
 private struct DriftingBoat: View {
     @Bindable var boat: Boat
     let length: CGFloat
+    let river: CGSize
     let fleet: Fleet
     @State private var bank = 0.0
 
@@ -150,11 +151,13 @@ private struct DriftingBoat: View {
             .frame(width: length, height: length * 0.66)
             .shadow(color: .black.opacity(0.55), radius: 5, y: 6)
             .rotationEffect(.radians(bank))
-            .fluidDrift(position: $boat.point, drag: 0.8, edges: .wrap)
+            // Half a hull, plus a little water between the paper and the stone.
+            .fluidDrift(position: $boat.point, drag: 0.8, edges: .wrap, clearance: length / 2 + 2)
             .onChange(of: boat.point) { old, point in
                 let dx = point.x - old.x, dy = point.y - old.y
                 if point.y < 0.25 { boat.arrived = false }
-                guard abs(dx) < 0.5, abs(dy) < 0.5 else { return }
+                // Skip a wrap to the other bank and a shove from a moved stone.
+                guard hypot(dx * river.width, dy * river.height) < length / 2 else { return }
                 let angle = atan2(dx, max(0.0005, abs(dy)))
                 bank += (angle * 0.35 - bank) * 0.32
                 if !boat.arrived && old.y < Fleet.finish && point.y >= Fleet.finish &&

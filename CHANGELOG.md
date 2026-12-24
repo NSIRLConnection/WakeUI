@@ -1,3 +1,9 @@
+# WakeUI 1.1.1
+
+- Added an optional `clearance` to `.fluidDrift`. Drifters slide around geometric obstacles instead of passing under them, and move aside when an obstacle moves over them, even while paused. Existing drifters behave as before.
+- Fixed Paper Boats hiding under stones, or stalling there.
+- Moved the demo videos to [WakeUI-Media](https://github.com/NSIRLConnection/WakeUI-Media). Adding the package no longer downloads them.
+
 # WakeUI 1.1.0
 
 - Added `.fluidDrift` for SwiftUI views that ride the current and `await controller.velocity(at:)` for sampling the field.

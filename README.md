@@ -1,4 +1,4 @@
-# WakeUI 1.1.0
+# WakeUI 1.1.1
 
 WakeUI draws a Metal current behind SwiftUI controls on iOS and macOS. Drag a button to split the current, stir the flow with your fingers, or watch particles follow the contours of a moving shape.
 
@@ -58,7 +58,7 @@ In Xcode, choose **File → Add Package Dependencies**, enter `https://github.co
 For Swift Package Manager, add this entry to your package dependencies and add `"WakeUI"` to the target's dependencies.
 
 ```swift
-.package(url: "https://github.com/NSIRLConnection/WakeUI.git", from: "1.1.0")
+.package(url: "https://github.com/NSIRLConnection/WakeUI.git", from: "1.1.1")
 ```
 
 To work with a local checkout, use `.package(path: "../WakeUI")` instead.
@@ -134,7 +134,7 @@ struct River: View {
 
             Image(systemName: "sailboat.fill")
                 .font(.largeTitle)
-                .fluidDrift(position: $boat, drag: 0.8, edges: .wrap)
+                .fluidDrift(position: $boat, drag: 0.8, edges: .wrap, clearance: 24)
         }
         .fluidInteraction(.stir)
         .frame(height: 320)
@@ -145,7 +145,9 @@ struct River: View {
 
 The first 32 drifters in a container sample the Metal field independently of its obstacle budget. The center can wrap to the opposite edge or stop at the edge with `.clamp`. Higher drag (0...1) follows changes in velocity more closely. Set the binding to reposition a drifter. Positions update locally on each sample and write back at roughly 30 Hz or less. Pausing stops drift. The position stays relative to the container through padding and offsets. A rotated or scaled parent can make the position approximate. Apply these transforms to the artwork before `.fluidDrift`.
 
-These are passive points. A hull can overlap an obstacle and has no mass or collision response. Keep drifters separate from the obstacles that redirect them. No sampling pass runs when there are no drifters or pending velocity requests.
+Pass `clearance`, new in 1.1.1, to steer a drifter around views marked with `.fluidObstacle`. It is the smallest distance in points from the drifter's center to an obstacle's edge, so half the view's longest side keeps the whole view clear. The drifter slides past an obstacle in its way and moves aside when one moves over it, even while paused. It waits at a gap that is too narrow until the current or an obstacle changes. If nowhere in the container has room, it stays put. Text, image, shape and contour obstacles redirect the current but are not avoided.
+
+Without `clearance`, a drifter is a passive point and its view can overlap any obstacle. Drifters have no mass and do not collide with each other. Keep them separate from the obstacles that redirect them. No sampling pass runs when there are no drifters or pending velocity requests.
 
 For custom behavior, use `let velocity = await proxy.velocity(at: .center)` inside a task with a `FluidReader` controller. The result is a `CGVector?` in points per second, with positive y down. The next active container sharing that controller answers. Use a separate reader for each field you want to query independently. Requests outside the unit square or over the 32-request queue limit return `nil`, as do cancelled or failed reads and queries left unanswered for two seconds.
 

@@ -46,18 +46,23 @@ public struct FluidContainer<Content: View>: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .backgroundPreferenceValue(FluidAnchors.self) { anchors in
                 GeometryReader { proxy in
+                    let elements = anchors.compactMap { anchor -> FluidElement? in
+                        var element = anchor.effect.resolve(id: anchor.id, corners: proxy[anchor.corners])
+                        element?.drifter = anchor.drifter
+                        return element
+                    }
+                    let obstacles = DriftObstacles(size: proxy.size, elements: elements)
                     FluidLayer(
                         configuration: effective,
                         isPaused: paused,
                         controller: controller,
-                        elements: anchors.compactMap { anchor in
-                            anchor.effect.resolve(id: anchor.id, corners: proxy[anchor.corners])
-                        },
+                        elements: elements,
                         size: proxy.size,
                         picture: picture, observer: observer
                     )
                     .environment(\.fluidField, field)
                     .allowsHitTesting(false)
+                    .onChange(of: obstacles, initial: true) { field.obstacles = obstacles }
                     FluidInputLayer(controller: controller, paused: paused)
                 }
                 .accessibilityHidden(true)
@@ -112,13 +117,14 @@ struct FluidRegistration: ViewModifier {
     }
 }
 
-private struct FluidAnchor {
+struct FluidAnchor {
     let id: UUID
     let effect: FluidEffect
     let corners: Anchor<[CGPoint]>
+    var drifter: UUID? = nil  // The drifting view that contains this one.
 }
 
-private enum FluidAnchors: PreferenceKey {
+enum FluidAnchors: PreferenceKey {
     static var defaultValue: [FluidAnchor] { [] }
 
     static func reduce(value: inout [FluidAnchor], nextValue: () -> [FluidAnchor]) {
@@ -136,6 +142,7 @@ struct FluidElement: Equatable, Sendable {
     let radius: CGFloat
     let strength: Double
     var basis: SIMD4<Float> = [1, 0, 0, 1]  // Local x and y unit vectors in screen space.
+    var drifter: UUID? = nil
 }
 
 enum FluidEffect: Equatable, Sendable {
